@@ -1,46 +1,43 @@
-.. |pypi-badge| image:: https://img.shields.io/pypi/v/RigolWFM?color=68CA66
-   :target: https://pypi.org/project/RigolWFM/
-   :alt: pypi
-
-.. |pyversions-badge| image:: https://img.shields.io/pypi/pyversions/RigolWFM?color=68CA66&logo=python&logoColor=white
-   :target: https://pypi.org/project/RigolWFM/
-   :alt: Supported Python versions
-
-.. |github-badge| image:: https://img.shields.io/github/v/tag/scottprahl/RigolWFM?label=github&color=68CA66
-   :target: https://github.com/scottprahl/RigolWFM
-   :alt: github
-
-.. |conda-badge| image:: https://img.shields.io/conda/vn/conda-forge/RigolWFM?label=conda&color=68CA66
-   :target: https://github.com/conda-forge/RigolWFM-feedstock
-   :alt: conda
-
-.. |kaitaistruct| image:: https://img.shields.io/badge/kaitai-struct-68CA66
-   :target: https://ide.kaitai.io
-   :alt: kaitai-struct
-
-.. |zenodo-badge| image:: https://zenodo.org/badge/244228290.svg
-   :target: https://zenodo.org/badge/latestdoi/244228290
-   :alt: doi
-
-.. |license-badge| image:: https://img.shields.io/github/license/scottprahl/RigolWFM?color=68CA66
-   :target: https://github.com/scottprahl/RigolWFM/blob/main/LICENSE.txt
-   :alt: License
-
 .. |test-badge| image:: https://github.com/scottprahl/RigolWFM/actions/workflows/test.yaml/badge.svg
    :target: https://github.com/scottprahl/RigolWFM/actions/workflows/test.yaml
    :alt: Testing
 
-.. |docs-badge| image:: https://readthedocs.org/projects/rigolwfm/badge?color=68CA66
-   :target: https://rigolwfm.readthedocs.io
-   :alt: Docs
+.. |pypi-badge| image:: https://img.shields.io/pypi/v/RigolWFM?color=4c1
+   :target: https://pypi.org/project/RigolWFM/
+   :alt: PyPI
 
-.. |downloads-badge| image:: https://img.shields.io/pypi/dm/RigolWFM?color=68CA66
+.. |pyversions-badge| image:: https://img.shields.io/pypi/pyversions/RigolWFM?color=4c1
+   :target: https://pypi.org/project/RigolWFM/
+   :alt: Python versions
+
+.. |conda-badge| image:: https://img.shields.io/conda/vn/conda-forge/RigolWFM?label=conda&color=4c1
+   :target: https://github.com/conda-forge/RigolWFM-feedstock
+   :alt: Conda
+
+.. |downloads-badge| image:: https://img.shields.io/pypi/dm/RigolWFM?color=4c1
    :target: https://pypi.org/project/RigolWFM/
    :alt: Downloads
 
-.. |view| image:: https://img.shields.io/badge/view-scope_file-68CA66
+.. |license-badge| image:: https://img.shields.io/github/license/scottprahl/RigolWFM?color=4c1
+   :target: https://github.com/scottprahl/RigolWFM/blob/main/LICENSE.txt
+   :alt: License
+
+.. |readthedocs-badge| image:: https://readthedocs.org/projects/rigolwfm/badge
+   :target: https://rigolwfm.readthedocs.io
+   :alt: Docs
+
+.. |doi-badge| image:: https://img.shields.io/badge/DOI-10.5281%2Fzenodo.8411558-4c1
+   :target: https://doi.org/10.5281/zenodo.8411558
+   :alt: DOI
+
+.. |view-badge| image:: https://img.shields.io/badge/try-Web_Viewer-4c1.svg
    :target: https://scottprahl.github.io/RigolWFM/
-   :alt: Oscilloscope Web Viewer
+   :alt: Try the oscilloscope web viewer
+
+.. |kaitai-badge| image:: https://img.shields.io/badge/kaitai-struct-4c1.svg
+   :target: https://ide.kaitai.io
+   :alt: Kaitai Struct
+
 
 RigolWFM
 =========
@@ -50,12 +47,12 @@ by Scott Prahl
 A utility to process oscilloscope waveform files
 ------------------------------------------------
 
-=================  ==========================================================================================
+=================  ==========================================================================
 **Testing**        |test-badge|
-**Package**        |pypi-badge| |pyversions-badge| |conda-badge| |downloads-badge| |license-badge| |github-badge|
-**Documentation**  |docs-badge| |zenodo-badge|
-**Explore**        |view| |kaitaistruct|
-=================  ==========================================================================================
+**Package**        |pypi-badge| |conda-badge| |pyversions-badge| |downloads-badge|
+**Documentation**  |readthedocs-badge| |doi-badge| |license-badge|
+**Explore**        |view-badge| |kaitai-badge|
+=================  ==========================================================================
 
 This project started as a resource for interpreting the proprietary ``.wfm``
 files created by Rigol oscilloscopes.  It now also includes parsers for
