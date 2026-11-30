@@ -26,8 +26,8 @@
    :target: https://rigolwfm.readthedocs.io
    :alt: Docs
 
-.. |doi-badge| image:: https://img.shields.io/badge/DOI-10.5281%2Fzenodo.8411558-4c1
-   :target: https://doi.org/10.5281/zenodo.8411558
+.. |doi-badge| image:: https://img.shields.io/badge/DOI-10.5281%2Fzenodo.8411557-4c1
+   :target: https://doi.org/10.5281/zenodo.8411557
    :alt: DOI
 
 .. |view-badge| image:: https://img.shields.io/badge/try-Web_Viewer-4c1.svg
@@ -224,9 +224,11 @@ This has been a bit of an adventure.  In the process of nailing down the basic f
 Citation
 --------
 
-If you use ``RigolWFM`` in academic, instructional, or applied technical work, please cite:
+To cite the latest release use
 
-Prahl, S. (2026). *RigolWFM: a python module with parser for Rigol oscilloscope .wfm binary files* (Version 1.6.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.8411558
+Prahl, S. (2026). *RigolWFM: A utility to process oscilloscope waveform files* (Version 1.6.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.8411557
+
+To cite a specific release, visit the Zenodo link above to find the appropriate DOI.
 
 BibTeX:
 
@@ -234,9 +236,9 @@ BibTeX:
 
     @software{prahl_rigolwfm_2026,
       author  = {Scott Prahl},
-      title   = {{RigolWFM}: A Python library for reading oscilloscope waveform files},
+      title   = {{RigolWFM}: A utility to process oscilloscope waveform files},
       url     = {https://github.com/scottprahl/RigolWFM},
-      doi     = {10.5281/zenodo.8411558},
+      doi     = {10.5281/zenodo.8411557},
       year    = {2026},
       version = {1.6.0},
       publisher = {Zenodo}

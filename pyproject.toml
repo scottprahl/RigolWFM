@@ -14,7 +14,7 @@ name = "RigolWFM"
 authors = [
     {name = "Scott Prahl", email = "scott.prahl@oit.edu"},
 ]
-description = "Read, parse, and convert oscilloscope waveform files"
+description = "A utility to process oscilloscope waveform files"
 readme = {file = "README.rst", content-type = "text/x-rst"}
 license = "BSD-3-Clause"
 requires-python = ">=3.11"

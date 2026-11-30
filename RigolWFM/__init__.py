@@ -1,5 +1,5 @@
 """
-Utilities for reading oscilloscope waveform files.
+A utility to process oscilloscope waveform files.
 
 RigolWFM started with Rigol `.wfm` support and now includes normalized
 parsers for Rigol, Tektronix, LeCroy, Agilent / Keysight, Siglent,
