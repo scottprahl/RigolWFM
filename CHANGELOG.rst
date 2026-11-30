@@ -5,6 +5,11 @@ Changelog
 ------------------
 *    fix the release workflow, which could not read a version carrying a type annotation and so left ``CITATION.cff`` stuck at 1.0.0
 *    add a citation block to ``README.rst``, which the release workflow keeps up to date
+*    support Python 3.11 through 3.15, dropping 3.10
+*    explain how to cite a specific release, and add an abstract to ``CITATION.cff``
+*    use one title, "RigolWFM: A utility to process oscilloscope waveform files", in the README, ``CITATION.cff``, the BibTeX entry, and the PyPI description
+*    restyle the README badges to match miepython
+*    CI - move off the deprecated Node 20 action runtime
 
 1.6.0 (2026-09-10)
 ------------------
