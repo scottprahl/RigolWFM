@@ -3,6 +3,9 @@ Changelog
 
 1.6.1 (unreleased)
 ------------------
+*    make WAV export use the enabled, normalized channel selection, so a single-channel capture exports as mono without ``--channel`` and duplicate or stray characters do not create extra channels
+*    encode flat traces as silence in both Python and ``wfmview`` WAV exports, and keep the full requested trim window when a logic-only capture is trimmed near its end
+*    show Yokogawa ``.hdr`` and ``.wvf`` files in the ``wfmview`` file picker
 *    support Python 3.11 through 3.15, dropping 3.10
 *    fix the release workflow so Zenodo is updated
 *    explain how to cite a specific release, and add an abstract to ``CITATION.cff``

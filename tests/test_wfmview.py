@@ -60,7 +60,7 @@ def test_wfmview_referenced_scripts_exist():
 def test_wfmview_open_file_picker_accepts_supported_extensions():
     """The file picker should advertise every supported top-level viewer format."""
     text = _APP.read_text(encoding="utf-8")
-    assert "inp.accept = '.wfm,.bin,.trc,.isf';" in text
+    assert "inp.accept = '.wfm,.bin,.trc,.isf,.hdr,.wvf';" in text
 
 
 def test_wfmview_index_mentions_rtp_and_loads_rs_parser():

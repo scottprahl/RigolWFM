@@ -126,6 +126,20 @@ def test_trim_works_on_a_capture_with_no_analog_channel():
         assert len(trace) == len(waveform.logic_times)
 
 
+def test_logic_only_trim_slides_window_inside_record_at_end():
+    """A logic-only window near the last sample should keep its full duration."""
+    waveform = RigolWFM.wfm.Wfm.from_file(_LOGIC_ONLY)
+    times = waveform.logic_times
+    duration = float(times[-1] - times[0]) / 4
+    last = float(times[-1])
+    waveform.logic_time_offset = last
+
+    waveform.trim(duration)
+
+    assert waveform.logic_times[-1] == pytest.approx(last)
+    assert float(waveform.logic_times[-1] - waveform.logic_times[0]) == pytest.approx(duration, rel=0.01)
+
+
 def test_trim_is_applied_by_the_command_line(tmp_path):
     """`--trim` should shorten the exported file."""
     run_command(f"wfmconvert --model E --output-dir {tmp_path} csv {_ANALOG}")

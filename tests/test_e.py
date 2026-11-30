@@ -71,6 +71,18 @@ def test_wav_export_accepts_pathlike_output(tmp_path):
         assert handle.getnframes() == 8192
 
 
+def test_wav_auto_scale_encodes_flat_trace_as_silence(tmp_path):
+    """A constant voltage should have zero audio amplitude under automatic scaling."""
+    waveform = RigolWFM.wfm.Wfm.from_file("tests/files/wfm/DS1102E-A.wfm", "E", selected="1")
+    waveform.channels[0].volts[:] = 2.5
+    wav_path = tmp_path / "flat.wav"
+
+    waveform.wav(wav_path, channel=1, scale="auto")
+
+    with wave.open(str(wav_path), "rb") as handle:
+        assert handle.readframes(4) == bytes(8)
+
+
 def test_pwl_export_matches_the_channel_data():
     """`Wfm.pwl()` should tabulate one channel against a zero-based time axis."""
     waveform = RigolWFM.wfm.Wfm.from_file("tests/files/wfm/DS1102E-D.wfm", "E", selected="1")

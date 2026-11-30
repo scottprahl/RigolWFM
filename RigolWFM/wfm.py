@@ -1010,7 +1010,12 @@ class Wfm:
 
         if window is None and self.logic_times is not None and len(self.logic_times) > 0:
             center = self.logic_time_offset or 0.0
-            start = max(center - duration / 2, float(self.logic_times[0]))
+            first = float(self.logic_times[0])
+            last = float(self.logic_times[-1])
+            start = center - duration / 2
+            if start + duration > last:
+                start = last - duration
+            start = max(start, first)
             window = (start, start + duration)
 
         if window is None:
@@ -1345,7 +1350,9 @@ class Wfm:
             if scale == "auto":
                 v_min = float(np.min(v))
                 v_max = float(np.max(v))
-                v_range = v_max - v_min if v_max != v_min else 1.0
+                if v_max == v_min:
+                    return np.zeros(v.shape, dtype=np.int16)
+                v_range = v_max - v_min
                 return ((v - v_min) / v_range * 65534 - 32767).astype(np.int16)
             # "scope"
             full_scale = 4.0 * ch.volt_per_division if ch.volt_per_division != 0 else 1.0

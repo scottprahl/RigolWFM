@@ -4,6 +4,7 @@ import io
 from pathlib import Path
 import shlex
 import shutil
+import wave
 from types import SimpleNamespace
 from typing import cast
 
@@ -134,6 +135,16 @@ def test_wfmconvert_wav(tmp_path):
         run_command(f"wfmconvert --model {scope} --channel 1 --output-dir {tmp_path} wav {path}")
     for scope, path in _newer_family_cases(tmp_path):
         run_command(f"wfmconvert --model {scope} --channel 1 --output-dir {shlex.quote(str(tmp_path))} wav {path}")
+
+
+@pytest.mark.parametrize("channel_option", ["", "--channel 1x", "--channel 11"])
+def test_wfmconvert_wav_uses_enabled_normalized_channels(tmp_path, channel_option):
+    """The default and normalized selections should export one enabled trace as mono."""
+    run_command(
+        f"wfmconvert --model E {channel_option} --output-dir {_quote(tmp_path)} wav tests/files/wfm/DS1102E-A.wfm"
+    )
+    with wave.open(str(tmp_path / "DS1102E-A.wav"), "rb") as handle:
+        assert handle.getnchannels() == 1
 
 
 def test_wfmconvert_pwl(tmp_path):

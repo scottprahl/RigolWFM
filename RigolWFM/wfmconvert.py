@@ -207,7 +207,12 @@ def wav(args: argparse.Namespace, scope_data: RigolWFM.wfm.Wfm, infile: str) -> 
         print(f"'{wav_name}' exists, use --force to overwrite")
         return
 
-    channel_digits = [int(c) for c in args.channel]
+    available = {ch.channel_number for ch in scope_data.channels if ch.enabled_and_selected and ch.volts is not None}
+    channel_digits = [int(c) for c in args.channel if c in "1234" and int(c) in available]
+    channel_digits = list(dict.fromkeys(channel_digits))
+    if not channel_digits:
+        print("wfmconvert error: no selected analog channels are available for WAV export.", file=sys.stderr)
+        sys.exit(1)
     if len(channel_digits) > 2:
         print(
             f"wfmconvert error: wav supports at most 2 channels; got --channel {args.channel}.\n"
@@ -544,6 +549,8 @@ def main() -> None:
         print("Channels are identified by number and must be a combination of 1, 2, 3, or 4")
         print(f'You used "--channel {args.channel}"')
         sys.exit(1)
+
+    args.channel = selected
 
     actionMap = {"info": info, "csv": csv, "npz": npz, "mat": mat, "png": png, "wav": wav, "pwl": pwl, "sigrok": sigrok}
 

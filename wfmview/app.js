@@ -5446,9 +5446,13 @@ function doExportWAV() {
                 vMax = ch.volts[i];
             }
         }
+        var out = new Uint8Array(npts);
+        if (vMax === vMin) {
+            out.fill(128);  // unsigned 8-bit PCM silence
+            return out;
+        }
         var range = Math.max(vMax - vMin, 1e-30);
         var sc = 250 * 0.95 / range;
-        var out = new Uint8Array(npts);
         for (var j = 0; j < npts; j++) {
             out[j] = Math.max(0, Math.min(255, Math.round((ch.volts[j] - vMin) * sc)));
         }
@@ -6165,7 +6169,7 @@ function resetAxisView() {
 function openFilePicker() {
     var inp = document.createElement('input');
     inp.type = 'file';
-    inp.accept = '.wfm,.bin,.trc,.isf';
+    inp.accept = '.wfm,.bin,.trc,.isf,.hdr,.wvf';
     inp.multiple = true;
     inp.onchange = function(e) {
         loadFiles(e.target.files);
