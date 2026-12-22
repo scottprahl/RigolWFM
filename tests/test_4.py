@@ -3,9 +3,8 @@
 from pathlib import Path
 
 import pytest
+from cli_helpers import assert_wfmconvert_info_snapshot
 import RigolWFM.wfm
-
-from tests.cli_helpers import assert_wfmconvert_info_snapshot
 
 _4_INFO_CASES = [
     "DS4022-A",

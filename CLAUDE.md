@@ -18,8 +18,9 @@ make venv          # Install all dependencies (uv-based)
 make all           # Regenerate Python parsers from .ksy files
 
 # Testing
-make test          # Run pytest + conversion tests
-make note-test     # Run Jupyter notebook tests
+make test          # Run pytest (three processes)
+make coverage      # The same, and fail below fail_under in pyproject.toml
+make note-test     # Run the notebooks
 pytest tests/test_e.py                    # Single test file
 pytest tests/test_e.py::test_ds1102e_...  # Single test
 
@@ -34,8 +35,15 @@ make lab           # Launch JupyterLab
 make html          # Build Sphinx documentation
 
 # Release checks (runs everything)
-make rcheck
+make rcheck        # needs `make citation` first, and kaitai-struct-compiler
 ```
+
+Shared targets are in `common.mk`, which is identical in every repo and comes
+from the repo-baseline skill, so don't edit it here. Settings and targets for
+this repo go in `Makefile`.
+
+Never run `make lite-deploy`: the web viewer is the whole `gh-pages` site, and
+that would replace it. Use `make web-deploy`.
 
 ## Graphify
 
@@ -118,15 +126,15 @@ numbers can be compared directly against the library's.
 
 ## Testing Approach
 
-Tests are primarily snapshot-based: `wfmconvert <scope> info <file>` output is compared against golden files in `tests/expected_info/`. Helper functions are in `tests/cli_helpers.py`. To update golden files after intentional format changes, delete the relevant expected output file and re-run the test (it will write a new one).
+Tests are primarily snapshot-based: `wfmconvert <scope> info <file>` output is compared against golden files in `tests/expected_info/`. Helper functions are in `tests/cli_helpers.py`. The tests directory is not a package (`from cli_helpers import ...`), and commands run with `python -P`, so that `make wheel-test-X.Y` tests the wheel instead of the source. Notebook downloads are served from `tests/files` by `tests/offline_samples.py`. To update golden files after intentional format changes, delete the relevant expected output file and re-run the test (it will write a new one).
 
 ## Linting Notes
 
-`.github/workflows/lint.yaml` runs the same `make` targets as the list below,
-so anything that passes locally passes there.  It covers everything
-`make rcheck` does except the docs build and the test suites, which the test
-workflow runs.
-
+`make lint` runs every linter, including `mypy-check`, `ksy-check` and the
+viewer's `js-test`.  The `test` workflow (`.github/workflows/test.yaml`, the same
+file in every repo) runs it with `manifest-check`, `pyroma-check`, `make coverage`
+and `make wheel-test-X.Y`.  Pushes are tested on Linux only; `gh workflow run
+test.yaml`, and `pypi.yaml` before uploading, also test on macOS and Windows.
 
 - Line length is 120 characters (ruff, pylint, black all configured to this)
 - Docstrings follow Google style (ruff rule `D`)

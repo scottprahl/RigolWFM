@@ -5,10 +5,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from cli_helpers import assert_wfmconvert_info_snapshot
 import RigolWFM.wfm
 import RigolWFM.rigol_1000z_wfm
-
-from tests.cli_helpers import assert_wfmconvert_info_snapshot
 
 _Z_INFO_CASES = [
     "DS1202Z-E",

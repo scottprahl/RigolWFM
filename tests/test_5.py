@@ -3,11 +3,10 @@
 from pathlib import Path
 
 import pytest
+from cli_helpers import assert_wfmconvert_info_snapshot_file
 import RigolWFM.rigol_mso5000_bin
 import RigolWFM.mso5000
 import RigolWFM.wfm
-
-from tests.cli_helpers import assert_wfmconvert_info_snapshot_file
 
 _5_CASES = [
     (

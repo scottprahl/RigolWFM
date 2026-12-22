@@ -9,6 +9,9 @@ __pycache__
 .jupyterlite.doit.db
 .lite_src/
 .pytest_cache/
+.rcheck/
+.coverage
+htmlcov/
 .venv/
 
 dist/

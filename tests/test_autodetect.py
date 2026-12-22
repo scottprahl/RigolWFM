@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
+from test_siglent import _build_siglent_v6
+from test_tek import _build_tek_wfm
 from RigolWFM import wfm
-from tests.test_siglent import _build_siglent_v6
-from tests.test_tek import _build_tek_wfm
 
 _ROOT = Path(__file__).resolve().parents[1]
 _RS_DIR = _ROOT / "tests" / "files" / "rs"

@@ -4,9 +4,8 @@ from pathlib import Path
 import wave
 
 import pytest
+from cli_helpers import assert_wfmconvert_info_snapshot
 import RigolWFM.wfm
-
-from tests.cli_helpers import assert_wfmconvert_info_snapshot
 
 _E_INFO_CASES = [
     "DS1102E-A",

@@ -1,40 +1,18 @@
 """Helpers for invoking CLI commands in integration-style tests."""
 
 import shlex
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-_UV = shutil.which("uv")
-
-
-def wfmconvert_command(arguments: str = "") -> str:
-    """Build a shell-safe `wfmconvert` command using the active `uv` environment."""
-    if _UV is not None:
-        base = f"{shlex.quote(_UV)} run python -m RigolWFM.wfmconvert"
-    else:
-        executable = getattr(sys, "_base_executable", sys.executable)
-        base = f"{shlex.quote(executable)} -m RigolWFM.wfmconvert"
-
-    stripped = arguments.strip()
-    return f"{base} {stripped}" if stripped else base
-
-
-def _resolve_command(command: str) -> str:
-    """Rewrite local console-script invocations to use the current interpreter."""
-    stripped = command.lstrip()
-    if stripped == "wfmconvert" or stripped.startswith("wfmconvert "):
-        suffix = stripped[len("wfmconvert") :]
-        return wfmconvert_command(suffix)
-    return command
-
 
 def run_command_result(command):
-    """Run a shell command and return the completed process."""
+    """Run a `wfmconvert` command with this python and return the completed process."""
+    program, *arguments = shlex.split(command)
+    assert program == "wfmconvert"
     return subprocess.run(
-        _resolve_command(command),
-        shell=True,
+        # -P leaves the current directory out of the path, so that an installed wheel is tested
+        [sys.executable, "-P", "-m", "RigolWFM.wfmconvert", *arguments],
         check=False,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

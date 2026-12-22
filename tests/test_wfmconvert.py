@@ -12,15 +12,15 @@ import numpy as np
 import numpy.typing as npt
 import pytest
 
+from cli_helpers import run_command, run_command_failure, run_command_result
+from mat_helpers import load_simple_mat_v5
+from test_isf import _build_isf
+from test_lecroy import _build_trc
+from test_siglent import _build_siglent_v6
+from test_yokogawa import _build_yokogawa_wfm
 import RigolWFM.channel
 import RigolWFM.wfm
 import RigolWFM.wfmconvert
-from tests.mat_helpers import load_simple_mat_v5
-from tests.cli_helpers import run_command, run_command_failure, run_command_result, wfmconvert_command
-from tests.test_isf import _build_isf
-from tests.test_lecroy import _build_trc
-from tests.test_siglent import _build_siglent_v6
-from tests.test_yokogawa import _build_yokogawa_wfm
 
 _ROOT = Path(__file__).resolve().parents[1]
 _KEYSIGHT = _ROOT / "tests" / "files" / "bin" / "agilent_1.bin"
@@ -56,28 +56,29 @@ def _load_npz_arrays(source: io.BytesIO | Path) -> dict[str, npt.NDArray[np.gene
         return {name: cast(npt.NDArray[np.generic], np.asarray(archive[name])) for name in archive.files}
 
 
-def _newer_family_cases(tmp_path: Path) -> list[tuple[str, str]]:
-    """Return representative newer-family CLI fixtures."""
-    siglent = tmp_path / "synthetic_siglent_v6.bin"
-    siglent.write_bytes(_build_siglent_v6())
+# formats without a small sample are written by the tests
+_SYNTHETIC = [
+    ("Siglent", "synthetic_siglent_v6.bin", _build_siglent_v6),
+    ("LeCroy", "synthetic_lecroy.trc", lambda: _build_trc(n_pts=4, samples=[0, 1, 2, 3])),
+    ("ISF", "synthetic_tek.isf", lambda: _build_isf(samples=[-10, 0, 10, 20])),
+    ("Yokogawa", "synthetic_yokogawa.wfm", lambda: _build_yokogawa_wfm(raw_samples=[0.0, 1.0, -2.0, 4.0])),
+]
+_CASES = [
+    *((scope, path, None) for scope, path in _LEGACY_INFO + _BIN_INFO),
+    ("Keysight", _KEYSIGHT, None),
+    ("RohdeSchwarz", _ROHDE, None),
+    *_SYNTHETIC,
+]
 
-    lecroy = tmp_path / "synthetic_lecroy.trc"
-    lecroy.write_bytes(_build_trc(n_pts=4, samples=[0, 1, 2, 3]))
 
-    isf = tmp_path / "synthetic_tek.isf"
-    isf.write_bytes(_build_isf(samples=[-10, 0, 10, 20]))
-
-    yokogawa = tmp_path / "synthetic_yokogawa.wfm"
-    yokogawa.write_bytes(_build_yokogawa_wfm(raw_samples=[0.0, 1.0, -2.0, 4.0]))
-
-    return [
-        ("Keysight", _quote(_KEYSIGHT)),
-        ("RohdeSchwarz", _quote(_ROHDE)),
-        ("Siglent", _quote(siglent)),
-        ("LeCroy", _quote(lecroy)),
-        ("ISF", _quote(isf)),
-        ("Yokogawa", _quote(yokogawa)),
-    ]
+@pytest.fixture(name="capture", params=_CASES, ids=lambda case: f"{case[0]}-{Path(case[1]).stem}")
+def _capture(request, tmp_path) -> tuple[str, str]:
+    """Return the scope and quoted path of one file from every family."""
+    scope, path, build = request.param
+    if build is not None:
+        path = tmp_path / path
+        path.write_bytes(build())
+    return scope, _quote(path)
 
 
 def _assert_sigrok_conversion(scope: str, path: str, output_dir: Path) -> None:
@@ -95,46 +96,40 @@ def _assert_sigrok_conversion(scope: str, path: str, output_dir: Path) -> None:
     assert not expected.exists()
 
 
-def test_wfmconvert_info(tmp_path):
+def test_wfmconvert_info(capture):
     """Verify `info` conversion succeeds for representative scopes."""
-    for scope, path in _LEGACY_INFO + _BIN_INFO:
-        run_command(f"wfmconvert --model {scope} info {path}")
+    scope, path = capture
+    run_command(f"wfmconvert --model {scope} info {path}")
+
+
+def test_wfmconvert_info_5074():
+    """Verify `info` accepts the 5074 alias."""
     if _STANDARD_5074.is_file():
         run_command("wfmconvert --model 5074 info tests/files/bin/MSO5074-C.bin")
-    for scope, path in _newer_family_cases(tmp_path):
-        run_command(f"wfmconvert --model {scope} info {path}")
 
 
-def test_wfmconvert_csv(tmp_path):
+def test_wfmconvert_csv(tmp_path, capture):
     """Verify CSV export succeeds for representative scopes."""
-    for scope, path in _LEGACY_INFO + _BIN_INFO:
-        run_command(f"wfmconvert --model {scope} --output-dir {tmp_path} csv {path}")
-    for scope, path in _newer_family_cases(tmp_path):
-        run_command(f"wfmconvert --model {scope} --output-dir {shlex.quote(str(tmp_path))} csv {path}")
+    scope, path = capture
+    run_command(f"wfmconvert --model {scope} --output-dir {_quote(tmp_path)} csv {path}")
 
 
-def test_wfmconvert_npz(tmp_path):
+def test_wfmconvert_npz(tmp_path, capture):
     """Verify NPZ export succeeds for representative scopes."""
-    for scope, path in _LEGACY_INFO + _BIN_INFO:
-        run_command(f"wfmconvert --model {scope} --output-dir {tmp_path} npz {path}")
-    for scope, path in _newer_family_cases(tmp_path):
-        run_command(f"wfmconvert --model {scope} --output-dir {shlex.quote(str(tmp_path))} npz {path}")
+    scope, path = capture
+    run_command(f"wfmconvert --model {scope} --output-dir {_quote(tmp_path)} npz {path}")
 
 
-def test_wfmconvert_mat(tmp_path):
+def test_wfmconvert_mat(tmp_path, capture):
     """Verify MAT export succeeds for representative scopes."""
-    for scope, path in _LEGACY_INFO + _BIN_INFO:
-        run_command(f"wfmconvert --model {scope} --output-dir {tmp_path} mat {path}")
-    for scope, path in _newer_family_cases(tmp_path):
-        run_command(f"wfmconvert --model {scope} --output-dir {shlex.quote(str(tmp_path))} mat {path}")
+    scope, path = capture
+    run_command(f"wfmconvert --model {scope} --output-dir {_quote(tmp_path)} mat {path}")
 
 
-def test_wfmconvert_wav(tmp_path):
+def test_wfmconvert_wav(tmp_path, capture):
     """Verify WAV export succeeds for representative scopes."""
-    for scope, path in _LEGACY_INFO + _BIN_INFO:
-        run_command(f"wfmconvert --model {scope} --channel 1 --output-dir {tmp_path} wav {path}")
-    for scope, path in _newer_family_cases(tmp_path):
-        run_command(f"wfmconvert --model {scope} --channel 1 --output-dir {shlex.quote(str(tmp_path))} wav {path}")
+    scope, path = capture
+    run_command(f"wfmconvert --model {scope} --channel 1 --output-dir {_quote(tmp_path)} wav {path}")
 
 
 @pytest.mark.parametrize("channel_option", ["", "--channel 1x", "--channel 11"])
@@ -147,12 +142,10 @@ def test_wfmconvert_wav_uses_enabled_normalized_channels(tmp_path, channel_optio
         assert handle.getnchannels() == 1
 
 
-def test_wfmconvert_pwl(tmp_path):
+def test_wfmconvert_pwl(tmp_path, capture):
     """Verify PWL export succeeds for representative scopes."""
-    for scope, path in _LEGACY_INFO + _BIN_INFO:
-        run_command(f"wfmconvert --model {scope} --channel 1 --output-dir {tmp_path} pwl {path}")
-    for scope, path in _newer_family_cases(tmp_path):
-        run_command(f"wfmconvert --model {scope} --channel 1 --output-dir {shlex.quote(str(tmp_path))} pwl {path}")
+    scope, path = capture
+    run_command(f"wfmconvert --model {scope} --channel 1 --output-dir {_quote(tmp_path)} pwl {path}")
 
 
 def test_wfmconvert_pwl_uses_the_only_enabled_channel(tmp_path):
@@ -178,12 +171,9 @@ def test_wfmconvert_pwl_rejects_several_enabled_channels(tmp_path):
     assert (tmp_path / "DS1102E-D.pwl").is_file()
 
 
-def test_wfmconvert_sigrok(tmp_path):
+def test_wfmconvert_sigrok(tmp_path, capture):
     """Verify sigrok export either writes output or reports the missing dependency."""
-    for scope, path in _LEGACY_INFO + _BIN_INFO:
-        _assert_sigrok_conversion(scope, path, tmp_path)
-    for scope, path in _newer_family_cases(tmp_path):
-        _assert_sigrok_conversion(scope, path, tmp_path)
+    _assert_sigrok_conversion(*capture, tmp_path)
 
 
 def test_wfmconvert_model_aliases():
@@ -548,17 +538,15 @@ def test_wfmconvert_missing_file_reports_clean_error():
     assert "Traceback" not in result.stderr
 
 
-def test_wfmconvert_sigrok_missing_dependency_fails_cleanly(tmp_path):
+def test_wfmconvert_sigrok_missing_dependency_fails_cleanly(tmp_path, monkeypatch):
     """Missing `sigrok-cli` should produce a non-zero exit code and no output file."""
     if shutil.which("sigrok-cli") is None:
         pytest.skip("sigrok-cli is already absent in this environment")
 
-    # Keep the nested f-string out of the replacement field: line breaks inside
-    # one need Python 3.12, and this project supports 3.10.
-    arguments = f"--model E --force --output-dir {shlex.quote(str(tmp_path))} sigrok tests/files/wfm/DS1102E-A.wfm"
-    command = f"PATH=/nonexistent {wfmconvert_command(arguments)}"
-    result = run_command_result(command)
+    monkeypatch.setenv("PATH", "/nonexistent")
+    result = run_command_failure(
+        f"wfmconvert --model E --force --output-dir {shlex.quote(str(tmp_path))} sigrok tests/files/wfm/DS1102E-A.wfm"
+    )
 
-    assert result.returncode != 0
     assert "sigrok-cli is not installed or not found in PATH." in result.stderr
     assert not (tmp_path / "DS1102E-A.sr").exists()

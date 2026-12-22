@@ -5,10 +5,9 @@ import struct
 from pathlib import Path
 
 import pytest
+from cli_helpers import assert_wfmconvert_info_snapshot
 import RigolWFM.wfm
 import RigolWFM.rigol_2000_wfm
-
-from tests.cli_helpers import assert_wfmconvert_info_snapshot
 
 _2_INFO_CASES = [
     "DS2072A-1",

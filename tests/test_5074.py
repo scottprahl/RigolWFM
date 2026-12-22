@@ -4,10 +4,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from cli_helpers import assert_wfmconvert_info_snapshot_file
 import RigolWFM.mso5000
 import RigolWFM.wfm
-
-from tests.cli_helpers import assert_wfmconvert_info_snapshot_file
 
 _STANDARD_5074 = Path("tests/files/bin/MSO5074-C.bin")
 _MALFORMED_5074 = [

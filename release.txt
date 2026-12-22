@@ -1,30 +1,53 @@
-A checklist for releasing a new version
+Releasing a new version (X.Y.Z)
 
-# sanity test the release
+# 1. set __version__ in RigolWFM/__init__.py
+
+# 2. make the top entry in CHANGELOG.rst "X.Y.Z (unreleased)"
+#    list any changed results or dropped python versions first
+  git log --oneline $(git describe --tags --abbrev=0)..HEAD
+
+# 3. write version and today's date to CITATION.cff, README.rst, and CHANGELOG.rst
+  make citation
+
+# 4. run all release checks, this also regenerates the parsers, which needs
+#    kaitai-struct-compiler (brew install kaitai-struct-compiler)
+#    new files must be added to git first
+#    release-check fails if the version is not newer than every tag on github
   make rcheck
 
-# update the version in RigolWFM/__init__.py
-  git commit RigolWFM/__init__.py -m 'update version'
-
-# update CHANGELOG.rst  `git shortlog v0.6.4..HEAD`
-  git commit CHANGELOG.rst -m 'update recent changes' 
+# 5. commit so that the tag contains the correct citation
+  git commit -m 'release X.Y.Z' RigolWFM/__init__.py CITATION.cff README.rst CHANGELOG.rst
   git push
 
-# create release tag on github
-  git tag 0.9.9
-  git push origin 0.9.9
+# 6. make sure that nothing is left uncommitted, then test on linux, macos, and
+#    windows and wait until everything passes
+  git status
+  gh workflow run test.yaml
+  open https://github.com/scottprahl/RigolWFM/actions
 
-# publish release on
-  open https://github.com/scottprahl/RigolWFM
-  
-# check that published release gets sent to pypi
+# 7. if today is not the date in CHANGELOG.rst, change the date there by hand and
+#    repeat steps 3 and 5
+
+# 8. deploy the web viewer.  Don't use `make lite-deploy`, which would replace
+#    the viewer with a JupyterLite site
+  make web-deploy
+
+# 9. create release tag on github, it must match __version__
+  git tag X.Y.Z
+  git push origin X.Y.Z
+
+# 10. publish the release and paste in the notes from CHANGELOG.rst
+#     this starts the upload to pypi, which stops if the tag, version,
+#     changelog, and citation do not agree
+  open "https://github.com/scottprahl/RigolWFM/releases/new?tag=X.Y.Z"
+
+# 11. verify success
+  open https://github.com/scottprahl/RigolWFM/actions
   open https://pypi.org/project/RigolWFM/
+  open https://app.readthedocs.org/projects/RigolWFM/builds/
+  open https://doi.org/10.5281/zenodo.8411557
+  open https://scottprahl.github.io/RigolWFM/
 
-# check that docs get updated
-  open https://RigolWFM.readthedocs.io
-  
-# check that Zenodo is also updated
-  open https://https://zenodo.org/record/8411558
-  
-# check for conda feedstock
+# 12. wait for feedstock update, and check that its minimum python and
+#     dependencies match pyproject.toml
   open https://github.com/conda-forge/RigolWFM-feedstock

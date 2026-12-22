@@ -140,6 +140,8 @@ docs = [
 ]
 dev = [
   "pytest",
+  "pytest-cov",
+  "pytest-xdist",
   "yamllint",
   "rstcheck[toml,sphinx]",
   "black[jupyter]",
@@ -151,12 +153,14 @@ dev = [
   "check-manifest",
   "pyroma",
   "build",
+  "twine",
   "wheel",
   "setuptools",
 
   # Notebooks (local JupyterLab workflows)
   "ipykernel",
   "jupyterlab",
+  "nbclient",
   "nbconvert",
   "nbformat",
   "imageio",
@@ -176,6 +180,7 @@ Homepage = "https://github.com/scottprahl/RigolWFM"
 Documentation = "https://rigolwfm.readthedocs.io"
 Source = "https://github.com/scottprahl/RigolWFM"
 Tracker = "https://github.com/scottprahl/RigolWFM/issues"
+Changelog = "https://github.com/scottprahl/RigolWFM/blob/main/CHANGELOG.rst"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -245,6 +250,29 @@ select = ["D", "E", "F", "W"]
 ignore = ["D200", "D212", "F403", "E501", "F401"]
 pydocstyle.convention = "google"
 
+[tool.coverage.run]
+source = ["RigolWFM"]
+branch = true
+# many tests run wfmconvert in another process
+patch = ["subprocess"]
+# parsers generated from ksy/
+omit = [
+    "RigolWFM/agilent_agxx_bin.py",
+    "RigolWFM/lecroy_*_trc.py",
+    "RigolWFM/rigol_*_bin.py",
+    "RigolWFM/rigol_*_wfm.py",
+    "RigolWFM/rohde_schwarz_*.py",
+    "RigolWFM/siglent_*_bin.py",
+    "RigolWFM/tektronix_internal_isf.py",
+    "RigolWFM/tektronix_wfm_*_wfm.py",
+    "RigolWFM/yokogawa_dl_we_wvf.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+# about what the tests cover now; raise this as tests are added
+fail_under = 75
+
 [tool.check-manifest]
 ignore = [
     ".readthedocs.yaml",
@@ -255,6 +283,7 @@ ignore = [
     "docs/vendors",
     "docs/vendors/**",
     "Makefile",
+    "common.mk",
     "release.txt",
     "RigolWFM/jupyter_lite_config.json",
     "wfm/*",

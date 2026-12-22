@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.cli_helpers import assert_wfmconvert_info_snapshot
+from cli_helpers import assert_wfmconvert_info_snapshot
 
 _C_INFO_CASES = [
     "DS1202CA-A",

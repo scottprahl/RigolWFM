@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
+from cli_helpers import run_command, run_command_failure
 import RigolWFM.wfm
 from RigolWFM.wfmconvert import _parse_si
-from tests.cli_helpers import run_command, run_command_failure
 
 _ROOT = Path(__file__).resolve().parents[1]
 _ANALOG = str(_ROOT / "tests" / "files" / "wfm" / "DS1102E-A.wfm")

@@ -14,7 +14,7 @@ import numpy as np
 import numpy.typing as npt
 import pytest
 
-from tests.mat_helpers import load_simple_mat_v5
+from mat_helpers import load_simple_mat_v5
 
 _ROOT = Path(__file__).resolve().parents[1]
 _INDEX = _ROOT / "wfmview" / "index.html"

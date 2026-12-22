@@ -2,6 +2,10 @@
    :target: https://github.com/scottprahl/RigolWFM/actions/workflows/test.yaml
    :alt: Testing
 
+.. |coverage-badge| image:: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/scottprahl/RigolWFM/badges/coverage.json
+   :target: https://github.com/scottprahl/RigolWFM/actions/workflows/test.yaml
+   :alt: Coverage
+
 .. |pypi-badge| image:: https://img.shields.io/pypi/v/RigolWFM?color=4c1
    :target: https://pypi.org/project/RigolWFM/
    :alt: PyPI
@@ -48,7 +52,7 @@ A utility to process oscilloscope waveform files
 ------------------------------------------------
 
 =================  ==========================================================================
-**Testing**        |test-badge|
+**Testing**        |test-badge| |coverage-badge|
 **Package**        |pypi-badge| |conda-badge| |pyversions-badge| |downloads-badge|
 **Documentation**  |readthedocs-badge| |doi-badge| |license-badge|
 **Explore**        |view-badge| |kaitai-badge|

@@ -1,6 +1,6 @@
 """Snapshot tests for Rigol 1000D-family `wfmconvert info` output."""
 
-from tests.cli_helpers import assert_wfmconvert_info_snapshot
+from cli_helpers import assert_wfmconvert_info_snapshot
 
 
 def test_wfmconvert_d_info_matches_snapshot():
