@@ -6,9 +6,8 @@ cff-version: 1.2.0
 date-released: '2026-09-11'
 doi: 10.5281/zenodo.8411557
 message: >-
-  If you use this software, please cite it using the metadata below, which
-  describes the latest release.  Each release also has its own DOI, listed
-  on the Zenodo record.
+  Please cite the version of RigolWFM you used. Its DOI appears in Zenodo's Versions
+  list. The DOI in this file covers all versions.
 abstract: >-
   RigolWFM reads binary waveform files saved by digital oscilloscopes and
   converts them to scaled voltage and time arrays.  It supports Rigol
