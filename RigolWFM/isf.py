@@ -284,6 +284,7 @@ def from_file(file_name: str) -> IsfWaveform:
         parsed = _TektronixInternalIsf(KaitaiStream(_io.BytesIO(data)))
         header_text: str = parsed.header_text
         curve_bytes: bytes = bytes(parsed.curve_data)
+        byte_count: str = parsed.byte_count_str
     except Exception as exc:
         raise ValueError(f"Could not parse ISF file '{file_name}': {exc}") from exc
 
@@ -307,10 +308,10 @@ def from_file(file_name: str) -> IsfWaveform:
     # --- Endianness ---
     byte_order = ">" if byt_or == "MSB" else "<"
 
-    # --- Trim trailing newline that some ISF files append after the data ---
-    # Only strip CR/LF bytes; do NOT strip null bytes since they are valid
-    # sample data (e.g. the low byte of a zero-valued int16 sample).
-    curve_bytes = curve_bytes.rstrip(b"\n\r")
+    # --- Drop anything after the samples, such as the newline that some files end with ---
+    # Go by the declared length: a sample can end in the same byte as a newline.
+    n_bytes = int(byte_count) if byte_count.isdigit() else nr_pt * (1 if byt_nr == 1 else 2)
+    curve_bytes = curve_bytes[:n_bytes] if n_bytes > 0 else curve_bytes.rstrip(b"\n\r")
 
     # --- Decode ADC samples ---
     if byt_nr == 1:

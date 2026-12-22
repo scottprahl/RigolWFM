@@ -642,3 +642,159 @@ def test_tektronix_digital_bit_order_puts_d0_in_the_least_significant_bit():
 
     np.testing.assert_array_equal(lines["d0"], [1, 0, 0])
     np.testing.assert_array_equal(lines["d7"], [0, 1, 0])
+
+
+# ---------------------------------------------------------------------------
+# WFM#001 and big-endian files
+# ---------------------------------------------------------------------------
+
+
+def _build_int16_wfm(version: str, order: str, samples: list[int]) -> bytes:
+    """Build a WFM#001 or WFM#002 file of 16-bit samples in either byte order."""
+
+    def exp_dim(scale: float, offset: float) -> bytes:
+        limits = struct.pack(order + "4d2i20x", 0, 0, 0, 0, 0, 0)  # format 0 is int16
+        return struct.pack(order + "2dI20s", scale, offset, 1, b"V") + limits + user_view(0.5)
+
+    def imp_dim(scale: float, offset: float) -> bytes:
+        return struct.pack(order + "2dI20s4dI", scale, offset, len(samples), b"s", 0, 0, 0, 0, 1) + user_view(1e-6)
+
+    def user_view(scale: float) -> bytes:
+        return struct.pack(order + "d20sdI2d", scale, b"", 0, 1, 0, 0)
+
+    size = 2 * len(samples)
+    header = struct.pack(order + "iIQQiiIIIiQIIIII", 0, 1, 1, 2, 0, 0, 1, 1, 1, 2, 0, 1, 1, 1, 0, 0)
+    if version == "WFM#002":
+        header += struct.pack(order + "H", 0)  # summary_frame_type
+    header += struct.pack(order + "iQ", 1, 0)
+    header += exp_dim(0.02, -1.0) + exp_dim(0, 0) + imp_dim(2.5e-9, -5e-9) + imp_dim(0, 0)
+    header += struct.pack(order + "Iii", 1, 1, 0) * 2
+    header += struct.pack(order + "Iddi", 0, 0, 0.25, 1000)
+    header += struct.pack(order + "Iih5I", 0, 0, 0, 0, 0, size, size, size)
+
+    start = 78 + len(header)
+    static = b"\x0f\x0f" if order == "<" else b"\xf0\xf0"
+    static += b":" + version.encode("ascii")
+    static += struct.pack(order + "BiBiifdf32sIH", 0, start + size - 15, 2, start, 0, 0, 0, 0, b"LABEL", 0, len(header))
+    assert len(static) == 78
+    return static + header + struct.pack(f"{order}{len(samples)}h", *samples)
+
+
+@pytest.mark.parametrize("version", ["WFM#001", "WFM#002"])
+@pytest.mark.parametrize("order", ["<", ">"])
+def test_versions_and_byte_orders(tmp_path, version, order):
+    """Both versions give the same volts and times in either byte order."""
+    samples = [-300, -1, 0, 700, 1200]
+    path = tmp_path / "a.wfm"
+    path.write_bytes(_build_int16_wfm(version, order, samples))
+
+    waveform = RigolWFM.wfm.Wfm.from_file(str(path))
+    assert waveform.parser_name == "tek_wfm"
+    assert waveform.frame_count == 1
+    channel = waveform.channels[0]
+    np.testing.assert_allclose(channel.volts, 0.02 * np.array(samples) - 1.0, rtol=1e-6)
+    np.testing.assert_allclose(channel.times, -5e-9 + np.arange(5) * 2.5e-9, atol=1e-20)
+    assert channel.volt_per_division == 0.5
+    np.testing.assert_array_equal(channel.raw, [(s & 0xFFFF) >> 8 for s in samples])
+
+
+# ---------------------------------------------------------------------------
+# Damaged and unusual files
+# ---------------------------------------------------------------------------
+
+_CURVE_002 = 792  # offset of the curve object in a WFM#002 file
+
+
+def _patched_wfm(*patches: tuple[int, str, int]) -> bytes:
+    """Return a WFM#002 file with some header fields changed."""
+    data = bytearray(_build_tek_wfm(version="WFM#002", samples=[1, 2, 3, 4]))
+    for offset, fmt, value in patches:
+        struct.pack_into(fmt, data, offset, value)
+    return bytes(data)
+
+
+def _parse(tmp_path, data: bytes):
+    """Write and parse a Tektronix file."""
+    path = tmp_path / "a.wfm"
+    path.write_bytes(data)
+    return RigolWFM.tek.from_file(str(path))
+
+
+def test_missing_curve_offsets_use_the_record_length(tmp_path):
+    """Without the end of the valid samples, the size of the time axis is used."""
+    header = _parse(tmp_path, _patched_wfm((_CURVE_002 + 18, "<I", 0))).header
+    np.testing.assert_allclose(header.channel_data[0], 0.02 * np.arange(1, 5) - 1.0, rtol=1e-6)
+
+
+@pytest.mark.parametrize(
+    "data, message",
+    [
+        (b"\x0f\x0f:WFM#002", "too short"),
+        (b"\x12\x34" + _patched_wfm()[2:], "byte_order"),
+        (_patched_wfm().replace(b"WFM#002", b"WFM#009"), "unsupported Tektronix WFM version"),
+        (_patched_wfm()[:200], "Could not parse"),
+        (_patched_wfm((78, "<i", 5)), "set type 5"),
+        (_patched_wfm((142, "<I", 2)), "Multi-curve"),
+        (_patched_wfm()[:-2], "may be truncated"),
+        (_build_tek_wfm(version="WFM#002", samples=[]), "No waveform data"),
+    ],
+)
+def test_damaged_files(tmp_path, data, message):
+    """Each kind of damage has its own message."""
+    with pytest.raises(ValueError, match=message):
+        _parse(tmp_path, data)
+
+
+def test_unreadable_file(tmp_path):
+    """A missing file is reported."""
+    with pytest.raises(ValueError, match="Cannot open"):
+        RigolWFM.tek.from_file(str(tmp_path / "missing.wfm"))
+
+
+def test_extra_samples_are_dropped():
+    """The number of points limits the samples."""
+    np.testing.assert_array_equal(RigolWFM.tek._decode_adc(bytes([1, 2, 3, 4]), 7, "<", 2), [1, 2])
+
+
+def test_tekmeta_stops_at_an_unknown_type():
+    """Entries after one of unknown size cannot be read."""
+    entries = struct.pack("<I1sBI", 1, b"a", 4, 7) + struct.pack("<I1sBI", 1, b"b", 99, 7)
+    assert RigolWFM.tek._parse_tekmeta(b"tekmeta!" + struct.pack("<I", 2) + entries, "<") == {"a": 7}
+
+
+def test_legacy_file_without_the_second_marker(tmp_path):
+    """The `#` after LLWFM is optional."""
+    data = _build_legacy_llwfm(samples=[0, 256, -256])
+    volts = _parse(tmp_path, data).header.channel_data[0]
+    np.testing.assert_allclose(_parse(tmp_path, data.replace(b"LLWFM#", b"LLWFM")).header.channel_data[0], volts)
+
+
+def _legacy_with_extended_header() -> bytes:
+    """Return a legacy file whose length includes an extended header."""
+    data = bytearray(_build_legacy_llwfm(samples=[1, 2, 3]))
+    start = data.index(struct.pack(">i", 0x13579BDF))
+    struct.pack_into(">i", data, start + 4, 2 * 3 + 64 + 196)
+    return bytes(data)
+
+
+@pytest.mark.parametrize(
+    "data, message",
+    [
+        (b":LLWFM#", "before byte-count"),
+        (b":LLWFM#x00", "invalid byte-count"),
+        (b":LLWFM#900", "in byte-count"),
+        (_build_legacy_llwfm(samples=[1, 2, 3])[:60], "is truncated"),
+        (_build_legacy_llwfm(samples=[1, 2, 3])[:-4], "in the curve buffer"),
+        (_legacy_with_extended_header(), "extended headers"),
+    ],
+)
+def test_damaged_legacy_files(tmp_path, data, message):
+    """Each kind of damage has its own message."""
+    with pytest.raises(ValueError, match=message):
+        _parse(tmp_path, data)
+
+
+def test_legacy_parser_needs_the_marker():
+    """The legacy parser rejects other files."""
+    with pytest.raises(ValueError, match="supported LLWFM header"):
+        RigolWFM.tek._parse_legacy_llwfm(bytes(100), "a.wfm")

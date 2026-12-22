@@ -45,7 +45,6 @@ _RigolDho8001000Wfm: Any = RigolWFM.rigol_dho800_1000_wfm.RigolDho8001000Wfm  # 
 
 _DHO_FILE_HEADER_SIZE = 24
 _DHO_BLOCK_HEADER_SIZE = 12
-_DHO_ADC_MIDPOINT = 32768
 
 # Time-increment tick sizes for each scope family.
 #
@@ -257,10 +256,7 @@ def _parse_blocks(
     blocks: list[tuple[Any, bytes, int]] = []
     offset = file_header_size
 
-    for block in parsed.blocks:
-        if block.is_terminator:
-            break
-
+    for block in parsed.blocks[:-1]:  # the last block is the terminator
         raw_content = block.content_raw[: block.comp_size]
         blocks.append((block, _try_decompress(raw_content), offset))
         offset += _DHO_BLOCK_HEADER_SIZE + block.len_content_raw
@@ -276,7 +272,6 @@ def _extract_volt_calibration(
     block_type_enum = parser.BlockTypeEnum
     dho1000_params_type = parser.Dho1000ChannelParams
     dho800_params_type = parser.Dho800ChannelParams
-    settings_type = parser.SettingsBlock
 
     def parse_payload(payload_type: Any, content: bytes) -> Any:
         return payload_type(KaitaiStream(BytesIO(content)))
@@ -301,21 +296,22 @@ def _extract_volt_calibration(
                 params = parse_payload(dho1000_params_type, content)
                 cal[block.block_id] = (params.scale, params.v_center, params.offset)
 
-        if not cal:
-            scale = None
-            v_center = None
-            for block, content, _ in blocks:
-                block_type = getattr(block.block_type, "value", block.block_type)
-                if block.block_id == 1 and block_type == block_type_enum.channel_params:
-                    params = parse_payload(dho1000_params_type, content)
-                    scale = params.scale
-                elif block_type == block_type_enum.settings:
-                    settings = parse_payload(settings_type, content)
-                    v_center = settings.v_center
-            if scale is not None and v_center is not None:
-                cal[1] = (scale, v_center, -v_center - scale * _DHO_ADC_MIDPOINT)
-
     return is_dho800, cal
+
+
+def _data_section_start(data: bytes, first: int, blocks_end_offset: int) -> int:
+    """Return where the data section header starts, given its first non-zero byte.
+
+    The header starts with the total number of samples, and the low byte of a
+    total like 4,000,000 is zero.  The points per channel are stored twice, so
+    they show how many of the zeros before `first` belong to the header.
+    """
+    for start in range(first, max(first - 4, blocks_end_offset - 1), -1):
+        (total,) = struct.unpack_from("<Q", data, start)
+        n_pts, n_pts_repeated = struct.unpack_from("<2I", data, start + 24)
+        if n_pts == n_pts_repeated > 0 and 1 <= round(total / n_pts) <= 4:
+            return start
+    return first
 
 
 def _find_data_section(
@@ -348,10 +344,8 @@ def _find_data_section(
     if offset + 40 >= len(data):
         return None
 
+    offset = _data_section_start(data, offset, blocks_end_offset)
     (n_pts_u64,) = struct.unpack_from("<Q", data, offset)
-    if offset + 28 > len(data):
-        return None
-
     if n_pts_u64 == 0 or n_pts_u64 > 2_000_000_000:
         return None
 
@@ -383,11 +377,7 @@ def _find_data_section(
 def _parse_model(blocks: list[tuple[Any, bytes, int]]) -> str:
     """Return the first printable DHO/MSO model string found in metadata blocks."""
     for _, content, _ in blocks:
-        try:
-            text = content.decode("ascii", errors="ignore")
-        except Exception:
-            continue
-
+        text = content.decode("ascii", errors="ignore")
         for prefix in ("DHO", "MSO"):
             idx = text.find(prefix)
             if idx < 0:
@@ -398,8 +388,7 @@ def _parse_model(blocks: list[tuple[Any, bytes, int]]) -> str:
                     model += char
                 else:
                     break
-            if len(model) >= 3:
-                return model
+            return model
     return ""
 
 

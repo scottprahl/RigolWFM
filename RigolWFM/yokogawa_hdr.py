@@ -42,6 +42,8 @@ from typing import Optional
 import numpy as np
 import numpy.typing as npt
 
+import RigolWFM.yokogawa
+
 # ---------------------------------------------------------------------------
 # Data classes
 # ---------------------------------------------------------------------------
@@ -534,6 +536,18 @@ class YokogawaWvfHeader:
         tr = self._first_trace()
         self.x_increment: float = tr.h_resolution if tr else 1e-9
         self.x_origin: float = tr.h_offset if tr else 0.0
+        self.ch = [self._channel(index) for index in range(4)]
+
+    def _channel(self, index: int) -> RigolWFM.yokogawa.ChannelHeader:
+        """Return the settings of one trace; those without samples are disabled."""
+        channel = RigolWFM.yokogawa.ChannelHeader(f"CH{index + 1}", enabled=self.channel_data[index] is not None)
+        if channel.enabled:
+            trace = self._hdr.groups[0].traces[index]
+            channel.volt_scale = trace.v_resolution
+            channel.volt_offset = trace.v_offset
+            # these files do not record volts/div; use the same estimate as wfmview
+            channel.volt_per_division = abs(trace.v_resolution) * 32768 / 5 or 1.0
+        return channel
 
     def _first_trace(self) -> Optional[TraceInfo]:
         if self._hdr.groups:
@@ -556,6 +570,11 @@ class YokogawaWvfHeader:
     def firmware_version(self) -> str:
         """Yokogawa .hdr files do not embed firmware information."""
         return "unknown"
+
+    @property
+    def seconds_per_point(self) -> float:
+        """Time between samples in seconds."""
+        return self.x_increment
 
     @property
     def points(self) -> int:
@@ -602,6 +621,8 @@ def _decode_trace_samples(
     tr = grp.traces[trace_idx]
     if tr.v_data_type is None or tr.block_size == 0:
         return None, None
+    if tr.v_data_type.numpy_dtype.startswith("V"):  # 128 logic bits per sample are not a voltage
+        return None, None
 
     byte_off = wvf_byte_offset(hdr, group, trace_idx, 0)
     dtype_info = tr.v_data_type
@@ -642,15 +663,10 @@ def from_hdr_file(path: str) -> YokogawaWvfWaveform:
         ValueError:        If a required header field is missing or malformed.
     """
     hdr_path = Path(path)
-    wvf_path = hdr_path.with_suffix(".wvf")
-    if not wvf_path.exists():
-        # Try case-insensitive match
-        parent = hdr_path.parent
-        stem = hdr_path.stem
-        matches = list(parent.glob(stem + ".[Ww][Vv][Ff]"))
-        if not matches:
-            raise FileNotFoundError(f"Companion .wvf file not found for '{path}'")
-        wvf_path = matches[0]
+    candidates = [hdr_path.with_suffix(suffix) for suffix in (".wvf", ".WVF", ".Wvf")]
+    wvf_path = next((candidate for candidate in candidates if candidate.exists()), None)
+    if wvf_path is None:
+        raise FileNotFoundError(f"Companion .wvf file not found for '{path}'")
 
     hdr = parse_hdr(str(hdr_path))
     wvf_bytes = wvf_path.read_bytes()

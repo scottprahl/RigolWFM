@@ -691,14 +691,13 @@ class Wfm:
                 new_wfm.logic_split = split
                 new_wfm.logic_observed_channels = RigolWFM.rigol_1000z_logic.observed_bit_traces(split)
                 new_wfm.logic_channels, new_wfm.logic_mapping = RigolWFM.rigol_1000z_logic.named_digital_traces(split)
-                if split.logic_lanes:
-                    logic_points = len(split.logic_lanes[0])
-                    new_wfm.logic_seconds_per_point = float(w.header.seconds_per_point)
-                    new_wfm.logic_time_offset = float(w.header.time_offset)
-                    start = new_wfm.logic_time_offset - logic_points * new_wfm.logic_seconds_per_point / 2
-                    new_wfm.logic_times = (start + np.arange(logic_points) * new_wfm.logic_seconds_per_point).astype(
-                        np.float64
-                    )
+                logic_points = len(split.logic_lanes[0])
+                new_wfm.logic_seconds_per_point = float(w.header.seconds_per_point)
+                new_wfm.logic_time_offset = float(w.header.time_offset)
+                start = new_wfm.logic_time_offset - logic_points * new_wfm.logic_seconds_per_point / 2
+                new_wfm.logic_times = (start + np.arange(logic_points) * new_wfm.logic_seconds_per_point).astype(
+                    np.float64
+                )
         elif pname == "bin5000":
             logic_channels = getattr(w, "logic_channels", {})
             if logic_channels:
@@ -889,7 +888,7 @@ class Wfm:
                 s += "        Points       = %8d\n" % len(self.logic_split.logic_lanes[0])
             elif self.logic_times is not None:
                 s += "        Points       = %8d\n" % len(self.logic_times)
-            elif self.logic_channels:
+            else:
                 first_trace = next(iter(self.logic_channels.values()))
                 s += "        Points       = %8d\n" % len(first_trace)
             if self.logic_seconds_per_point is not None:
@@ -1055,9 +1054,7 @@ class Wfm:
         elif self.logic_times is not None:
             base_times = self.logic_times.astype(np.float64, copy=False)
         else:
-            first_trace = next(iter(self.logic_channels.values()), None)
-            if first_trace is None:
-                return np.empty(0, dtype=np.float64), []
+            first_trace = next(iter(self.logic_channels.values()))
             start = float(self.logic_time_offset or 0.0)
             step = float(self.logic_seconds_per_point or 1.0)
             base_times = start + np.arange(len(first_trace), dtype=np.float64) * step
@@ -1370,7 +1367,8 @@ class Wfm:
             frames[1::2] = scaled[1][:n_pts]
 
         _MAX_WAV_U32 = 2**32 - 1
-        sample_rate = int(min(round(1.0 / channels[0].seconds_per_point), _MAX_WAV_U32 // (n_channels * 2)))
+        # a WAV file needs a whole number of samples per second, so slower captures play back too fast
+        sample_rate = int(min(max(round(1.0 / channels[0].seconds_per_point), 1), _MAX_WAV_U32 // (n_channels * 2)))
 
         wave_target: str | IO[bytes]
         if isinstance(filename, (str, os.PathLike)):

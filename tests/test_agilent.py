@@ -363,3 +363,55 @@ def test_agilent_normalized_parser_rejects_segmented_waveforms(tmp_path):
 
     with pytest.raises(ValueError, match="Segmented"):
         RigolWFM.agilent.from_file(str(path))
+
+
+def _record(label: str = "1", values=(0.0, 1.0), **changes) -> dict:
+    """Return one waveform record for `_build_agilent_fixture`."""
+    record = {
+        "n_pts": len(values),
+        "x_increment": 1e-6,
+        "x_origin": 0.0,
+        "waveform_label": label,
+        "buffers": [{"buffer_type": 1, "bytes_per_point": 4, "payload": _float_payload(list(values))}],
+    }
+    return record | changes
+
+
+def _parse_records(tmp_path, *records):
+    """Write and parse a synthetic file."""
+    path = tmp_path / "a.bin"
+    path.write_bytes(_build_agilent_fixture(list(records)))
+    return RigolWFM.agilent.from_file(str(path)).header
+
+
+def test_agilent_labels(tmp_path):
+    """Labels choose the channel, and other names use the next one."""
+    header = _parse_records(
+        tmp_path, _record("", frame_string="MSO6104A"), _record("CH2"), _record("MATH"), _record("EXT"), _record("7")
+    )
+    assert [ch.name for ch in header.ch] == ["CH1", "CH2", "MATH", "CH4"]
+    assert [ch.enabled for ch in header.ch] == [True, True, True, False]
+    assert (header.model, header.serial_number) == ("MSO6104A", "")
+
+
+_LOGIC = [{"buffer_type": 6, "bytes_per_point": 1, "payload": bytes(2)}]
+_NARROW = [{"buffer_type": 1, "bytes_per_point": 2, "payload": bytes(4)}]
+
+
+@pytest.mark.parametrize(
+    "records, message",
+    [
+        ([_record(segment_index=1)], "Segmented"),
+        ([_record(time_tag=0.5)], "Segmented"),
+        ([_record(buffers=_NARROW)], "Unsupported Agilent/Keysight waveform buffer"),
+        ([_record(buffers=2 * _record()["buffers"])], "Peak Detect"),
+        ([_record("1"), _record("1")], "same analog channel slot"),
+        ([_record(n_pts=5)], "does not match its float32 buffer"),
+        ([_record("1"), _record("2", (1.0, 2.0, 3.0))], "mismatched point counts"),
+        ([_record(buffers=_LOGIC)], "No supported analog"),
+    ],
+)
+def test_agilent_unsupported_records(tmp_path, records, message):
+    """Each problem has its own message."""
+    with pytest.raises(ValueError, match=message):
+        _parse_records(tmp_path, *records)

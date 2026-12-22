@@ -2,6 +2,7 @@
 
 import struct
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -391,3 +392,156 @@ def test_siglent_v4_zoom_save_uses_the_zoom_timebase():
     assert len(times) == 200
     assert times[0] == pytest.approx(0.015 - 0.010, abs=1e-9)
     assert times[-1] - times[0] == pytest.approx(0.020 - 1e-4, abs=1e-9)
+
+
+# ---------------------------------------------------------------------------
+# Damaged and unusual files
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("size", [10, 0x100, 0x200, 0x300, 0xB00, 0xE00, 0x2000])
+def test_siglent_other_files_are_not_recognized(size):
+    """Files of any length can be checked."""
+    with pytest.raises(ValueError, match="Unrecognized"):
+        RigolWFM.siglent.detect_revision_from_bytes(b"\xff" * size, size)
+
+
+def test_siglent_header_fields_past_the_end():
+    """Fields that are cut off do not match."""
+    assert not RigolWFM.siglent._looks_like_scaled_value_16(bytes(20), 8)
+    assert not RigolWFM.siglent._looks_like_data_with_unit(bytes(40), 8)
+    assert RigolWFM.siglent._v4_math_sample_count(bytes(0x300)) == 0
+
+
+def test_siglent_unknown_revision(tmp_path, monkeypatch):
+    """A revision without a parser is rejected."""
+    path = tmp_path / "a.bin"
+    path.write_bytes(_build_siglent_v1())
+    monkeypatch.setattr(RigolWFM.siglent, "detect_revision", lambda _name: "v9")
+    with pytest.raises(ValueError, match="Unsupported Siglent revision: v9"):
+        RigolWFM.siglent.from_file(str(path))
+    monkeypatch.setattr(RigolWFM.siglent, "parse_low_level", lambda _name: ("v9", None))
+    with pytest.raises(ValueError, match="Unsupported Siglent revision: v9"):
+        RigolWFM.siglent.from_file(str(path))
+
+
+@pytest.mark.parametrize("words", [None, ("volts",) * 7, (0, 1, 1)])
+def test_siglent_unreadable_unit(words):
+    """A damaged unit is unknown."""
+    assert RigolWFM.siglent._unit_from_words(words) == RigolWFM.channel.UnitEnum.u
+
+
+def test_siglent_sample_widths():
+    """Samples have one, two, or four bytes."""
+    decode = RigolWFM.siglent._decode_integer_codes
+    codes = decode(struct.pack(">2I", 1, 0xFF000000), 4, ">")
+    np.testing.assert_array_equal(codes, [1, 0xFF000000])
+    np.testing.assert_array_equal(RigolWFM.siglent._raw_proxy_from_codes(codes, 4), [0, 255])
+    assert RigolWFM.siglent._raw_proxy_from_codes(codes[:0], 4).size == 0
+    with pytest.raises(ValueError, match="3 bytes"):
+        decode(bytes(3), 3, "<")
+
+
+def _normalized(**changes):
+    """Normalize two channels of four one-byte samples."""
+    settings = {
+        "revision": "V1.0",
+        "model": "Siglent",
+        "payload": bytes([128, 153, 103, 128, 128, 128, 128, 153]),
+        "enabled": [True, False, True, False],
+        "volt_divs": [1.0, 1.0, 2.0, 1.0],
+        "vert_offsets": [0.0] * 4,
+        "probes": [1.0] * 4,
+        "wave_length": 4,
+        "sample_rate": 1e6,
+        "x_origin": 0.0,
+        "code_per_divs": [25.0] * 4,
+    }
+    return RigolWFM.siglent._normalized_waveform(**(settings | changes))
+
+
+def test_siglent_two_channels():
+    """The samples of the enabled channels follow each other."""
+    header = _normalized().header
+    np.testing.assert_allclose(header.channel_data[0], [0, 1, -1, 0])
+    assert header.channel_data[1] is None
+    np.testing.assert_allclose(header.channel_data[2], [0, 0, 0, 2])
+
+
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        ({"sample_rate": 0}, "sample rate"),
+        ({"wave_length": 0}, "waveform length"),
+        ({"enabled": [False] * 4}, "does not enable"),
+        ({"payload": bytes(5)}, "too short"),
+        ({"code_per_divs": [0.0] * 4}, "channel 1 has a non-positive code_per_div"),
+    ],
+)
+def test_siglent_damaged_settings(changes, message):
+    """Each problem has its own message."""
+    with pytest.raises(ValueError, match=message):
+        _normalized(**changes)
+
+
+def test_siglent_math_traces_use_free_channels():
+    """Math traces that do not fit are left out."""
+    trace = RigolWFM.siglent._MathTrace("F1", 2, 1.0, 0.0, 25.0, 1e-6, RigolWFM.channel.UnitEnum.v)
+    header = _normalized(payload=bytes([128] * 16), math_traces=[trace, trace, trace]).header
+    assert [ch.name for ch in header.ch] == ["CH1", "F1", "CH3", "F1"]
+    with pytest.raises(ValueError, match="math trace F1"):
+        _normalized(payload=bytes(16), math_traces=[trace._replace(code_per_div=0.0)])
+
+
+def _v6_waveform(label="CH1", index=1, points=4, size=4):
+    """Return one waveform of a V6.0 file."""
+    header = SimpleNamespace(
+        channel_index=index,
+        label=label,
+        data_number=points,
+        data_bytes=size,
+        vert_origin_pos=128,
+        vert_interval=0.04,
+        vert_scale=1.0,
+        hori_origin_pos=0.0,
+        hori_interval=1e-6,
+    )
+    return SimpleNamespace(header=header, data_raw=bytes([128] * size))
+
+
+@pytest.mark.parametrize(
+    "label, index, slot",
+    [("", 3, 2), ("", 0, 0), ("CH2", 9, 1), ("CH8", 9, None), ("CHX", 9, None), ("MATH", 9, None)],
+)
+def test_siglent_v6_channels(label, index, slot):
+    """The index chooses the channel, or else the label."""
+    assert RigolWFM.siglent._v6_slot(_v6_waveform(label, index).header) == slot
+
+
+def _v6_file(*waveforms):
+    """Return a V6.0 file."""
+    return SimpleNamespace(
+        file_header=SimpleNamespace(module="SDS", serial="", software_version=""), waveforms=waveforms
+    )
+
+
+def test_siglent_v6_skips_other_waveforms():
+    """Waveforms without samples or a channel are left out."""
+    raw = _v6_file(_v6_waveform("MATH", 9), _v6_waveform(index=2, points=0), _v6_waveform(index=3))
+    header = RigolWFM.siglent._normalize_v6(raw).header
+    assert [ch.enabled for ch in header.ch] == [False, False, True, False]
+
+
+@pytest.mark.parametrize(
+    "waveforms, message",
+    [
+        ([_v6_waveform(), _v6_waveform()], "multiple waveform records"),
+        ([_v6_waveform(size=5)], "does not divide evenly"),
+        ([_v6_waveform(size=12)], "Unsupported Siglent V6.0 sample width"),
+        ([_v6_waveform("MATH", 9)], "No supported analog"),
+    ],
+)
+def test_siglent_v6_unsupported_waveforms(waveforms, message):
+    """Each problem has its own message."""
+    with pytest.raises(ValueError, match=message):
+        RigolWFM.siglent._normalize_v6(_v6_file(*waveforms))

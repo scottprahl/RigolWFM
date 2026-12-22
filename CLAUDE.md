@@ -19,7 +19,7 @@ make all           # Regenerate Python parsers from .ksy files
 
 # Testing
 make test          # Run pytest (three processes)
-make coverage      # The same, and fail below fail_under in pyproject.toml
+make coverage      # The same, and fail below 100% of statements and branches
 make note-test     # Run the notebooks
 pytest tests/test_e.py                    # Single test file
 pytest tests/test_e.py::test_ds1102e_...  # Single test

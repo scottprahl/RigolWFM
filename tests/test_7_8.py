@@ -134,3 +134,29 @@ def test_mso7000_8000_rejects_logic_records_for_now(tmp_path, model):
 
     with pytest.raises(ValueError, match="logic waveform record"):
         RigolWFM.mso7000_8000.from_file(str(path))
+
+
+def _write_records(path, *records):
+    """Write a file with the given waveform records."""
+    payload = b"".join(records)
+    path.write_bytes(struct.pack("<2s2sII", b"RG", b"01", 12 + len(payload), len(records)) + payload)
+    return str(path)
+
+
+def test_mso7000_8000_unlabelled_waveforms(tmp_path):
+    """Waveforms without labels use the next channel, and only four fit."""
+    records = [_waveform_record("", "MSO7034", [n, n + 1], 1e-9, 0) for n in range(5)]
+    header = RigolWFM.mso7000_8000.from_file(_write_records(tmp_path / "a.bin", *records)).header
+    assert [ch.name for ch in header.ch] == ["CH1", "CH2", "CH3", "CH4"]
+    assert [data.tolist()[0] for data in header.channel_data] == [0, 1, 2, 3]
+
+
+def test_mso7000_8000_rejects_damaged_records(tmp_path):
+    """Samples must be float32, and as many for each channel."""
+    record = _waveform_record("CH1", "MSO7034", [1, 2], 1e-9, 0)
+    longer = _waveform_record("CH2", "MSO7034", [1, 2, 3], 1e-9, 0)
+    with pytest.raises(ValueError, match="mismatched point counts"):
+        RigolWFM.mso7000_8000.from_file(_write_records(tmp_path / "a.bin", record, longer))
+    narrow = record[:128] + struct.pack("<IHHI", 12, 1, 2, 8) + record[140:]
+    with pytest.raises(ValueError, match="Unsupported 7000/8000 waveform buffer"):
+        RigolWFM.mso7000_8000.from_file(_write_records(tmp_path / "a.bin", narrow))

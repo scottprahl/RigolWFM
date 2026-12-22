@@ -627,3 +627,55 @@ def test_lecroy_2_3_scpi_voltage_range():
 def test_lecroy_2_3_scpi_autodetect():
     """detect_model() should identify SCPI-prefixed LECROY_2_3 files as 'LeCroy'."""
     assert RigolWFM.wfm.detect_model(str(_LECROY2_TRC)) == "LeCroy"
+
+
+# ---------------------------------------------------------------------------
+# Damaged and unusual files
+# ---------------------------------------------------------------------------
+
+
+def _patched_trc(offset, fmt, value, **options):
+    """Return a LECROY_2_3 file with one header field changed."""
+    trc = bytearray(_build_trc(**options))
+    struct.pack_into(fmt, trc, offset, value)
+    return bytes(trc)
+
+
+def test_false_marker_is_skipped(tmp_path):
+    """The word WAVEDESC in a prefix is not the start of the header."""
+    p = tmp_path / "a.trc"
+    p.write_bytes(b"WAVEDESC" + b"\xff" * 40 + _build_trc(n_pts=10))
+    assert RigolWFM.lecroy.from_file(str(p)).header.n_pts == 10
+
+
+def test_unusual_header_values(tmp_path):
+    """A zero probe factor means 1x, and the declared count limits the samples."""
+    p = tmp_path / "a.trc"
+    p.write_bytes(_patched_trc(328, "<f", 0.0))
+    assert RigolWFM.lecroy.from_file(str(p)).header.ch[0].probe_value == 1.0
+    p.write_bytes(_patched_trc(116, "<i", 7, n_pts=10))
+    assert RigolWFM.lecroy.from_file(str(p)).header.n_pts == 7
+
+
+@pytest.mark.parametrize(
+    "data, message",
+    [
+        (b"nothing here", "Not a valid LeCroy file"),
+        (b"WAVEDESC", "Not a valid LeCroy file"),
+        (_build_trc()[:100], "Could not parse"),
+        (_build_trc()[:400], "may be truncated"),
+        (_build_trc(n_pts=0), "No waveform data"),
+    ],
+)
+def test_damaged_files(tmp_path, data, message):
+    """Each kind of damage has its own message."""
+    p = tmp_path / "a.trc"
+    p.write_bytes(data)
+    with pytest.raises(ValueError, match=message):
+        RigolWFM.lecroy.from_file(str(p))
+
+
+def test_unreadable_file(tmp_path):
+    """A missing file is reported."""
+    with pytest.raises(ValueError, match="Cannot open"):
+        RigolWFM.lecroy.from_file(str(tmp_path / "missing.trc"))

@@ -190,3 +190,64 @@ def test_local_z_mixed_capture_uses_single_analog_lane_for_ch1():
     assert waveform.channels[0].raw is not None
     assert split_mixed.analog_lanes
     assert len(waveform.channels[0].raw) == len(split_mixed.analog_lanes[0])
+
+
+def _lane(*values: int) -> np.ndarray:
+    """Return one byte lane."""
+    return np.array(values, dtype=np.uint8)
+
+
+def test_split_masks():
+    """The masks show which lines were ever high."""
+    split = RigolWFM.rigol_1000z_logic.split_raw_payload(bytes([1, 4, 2, 0]), 0)
+    assert (split.logic_low_mask, split.logic_high_mask) == (3, 4)
+    np.testing.assert_array_equal(split.logic_low, [1, 2])
+    analog = RigolWFM.rigol_1000z_logic.split_raw_payload(bytes(range(16)), 1)
+    assert not analog.uses_logic_layout
+    assert (analog.logic_low, analog.logic_high) == (None, None)
+    assert (analog.logic_low_mask, analog.logic_high_mask) == (0, 0)
+
+
+def test_lane_helpers_with_empty_lanes():
+    """Empty lanes have no lines, transitions, or agreement."""
+    module = RigolWFM.rigol_1000z_logic
+    assert not module.active_bits(_lane())
+    assert module.transition_count(_lane(1)) == 0
+    assert module.transition_count(_lane(1, 0, 0, 1)) == 2
+    assert module.lane_agreement(_lane(), _lane(1)) == 0.0
+    assert module.lane_agreement(_lane(1, 0), _lane(1, 1)) == 0.5
+    assert not module._looks_like_single_bit_logic(_lane())
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        (2, 0, 2, 0),  # another line
+        (1, 1, 0, 0),  # different values
+    ],
+)
+def test_lanes_that_are_not_mirrored(second):
+    """Lanes must have the same lines and values."""
+    assert not RigolWFM.rigol_1000z_logic.looks_like_mirrored_low_byte(_lane(1, 0, 1, 0), _lane(*second))
+
+
+@pytest.mark.parametrize("values", [(1,), (1, 1, 1)])
+def test_constant_lanes_are_not_mirrored(values):
+    """Without transitions there is nothing to compare."""
+    assert not RigolWFM.rigol_1000z_logic.looks_like_mirrored_low_byte(_lane(*values), _lane(*values))
+
+
+def test_named_traces_of_other_layouts():
+    """Captures can have no logic lanes, or only one."""
+    module = RigolWFM.rigol_1000z_logic
+    assert module.named_digital_traces(module.Rigol1000zSplit((), (), 1, False)) == ({}, "")
+    traces, mapping = module.named_digital_traces(module.Rigol1000zSplit((), (_lane(1, 0),), 1, True))
+    assert list(traces) == ["D0"]
+    assert mapping == "single D7-D0 byte lane"
+
+
+def test_payload_without_channels_or_logic():
+    """Samples that do not look like logic are not split."""
+    split = RigolWFM.rigol_1000z_logic.split_raw_payload(bytes(range(16)), 0)
+    assert not split.uses_logic_layout
+    assert not split.logic_lanes

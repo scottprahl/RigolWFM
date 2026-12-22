@@ -5,6 +5,13 @@ Changelog
 ------------------
 * make WAV export use the enabled, normalized channel selection, so a single-channel capture exports as mono without ``--channel`` and duplicate or stray characters do not create extra channels
 * encode flat traces as silence in both Python and ``wfmview`` WAV exports, and keep the full requested trim window when a logic-only capture is trimmed near its end
+* fix opening DHO800 ``.wfm`` files when the low byte of the total number of samples is zero, such as four channels of 1M or 10M points, in both Python and ``wfmview``
+* fix opening Yokogawa ``.hdr`` and ``.wvf`` files with ``Wfm.from_file()`` and ``wfmconvert``, which always failed
+* fix reading ``.isf`` files whose last sample ends in a byte that looks like a newline, in both Python and ``wfmview``; they failed to open or lost samples
+* divide the voltages of DS1000D files by the probe factor when the model is given as ``D``; since 1.5.0 they were too large when the probe was not 1x
+* show the first history block of the first group of Yokogawa ``.hdr`` files in ``wfmview``, the same as Python, instead of the last block of every group
+* fix WAV export of captures slower than one sample every two seconds, in both Python and ``wfmview``
+* name the missing ``.wvf`` file in the error message, instead of the ``.hdr`` file that was found
 * show Yokogawa ``.hdr`` and ``.wvf`` files in the ``wfmview`` file picker
 * support Python 3.11 through 3.15, dropping 3.10
 * fix the release workflow so Zenodo is updated
@@ -15,6 +22,7 @@ Changelog
 * test on Linux for each push, and on Linux, macOS, and Windows before a release, with the same workflow files as other packages
 * test the built wheel instead of the source directory, and publish to PyPI only from a tag, after those tests pass
 * measure test coverage and show it in the README
+* add tests of every format, damaged files, plots, and the command line, and require 100% coverage
 * move the Makefile targets shared with other packages to ``common.mk``, and run the checks in ``make rcheck`` in parallel
 * add ``make lint``, ``black``, ``coverage``, ``update-notebooks``, ``html-check``, ``lite-check``, ``dist-check``, ``release-check``, ``wheel-test-X.Y``, ``ksy-check``, and ``parsers``
 * ``make js-test`` skips the tests when Node is not installed, instead of failing

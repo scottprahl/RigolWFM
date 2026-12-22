@@ -270,8 +270,7 @@ omit = [
 
 [tool.coverage.report]
 show_missing = true
-# about what the tests cover now; raise this as tests are added
-fail_under = 75
+fail_under = 100
 
 [tool.check-manifest]
 ignore = [

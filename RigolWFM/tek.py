@@ -581,10 +581,7 @@ def from_file(file_name: str, frame: int = 0) -> TekWaveform:
             raise ValueError(f"Multi-curve Tektronix WFM files are not yet supported: '{file_name}'")
 
     # Waveform label → model identifier
-    try:
-        trace_label = sfi.waveform_label.split(b"\x00")[0].decode("ascii", errors="ignore").strip()
-    except Exception:
-        trace_label = ""
+    trace_label = sfi.waveform_label.split(b"\x00")[0].decode("ascii", errors="ignore").strip()
     model_str = "Tektronix"
 
     # Data format and byte-count per point

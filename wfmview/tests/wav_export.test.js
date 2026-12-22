@@ -30,3 +30,23 @@ test('flat traces export as unsigned 8-bit PCM silence', () => {
     assert.equal(view.getUint16(34, true), 8);
     assert.deepEqual(Array.from(new Uint8Array(capture.data, 44)), [128, 128, 128]);
 });
+
+test('a slow capture has a sample rate of at least 1 Hz', () => {
+    loadedFiles = [{
+        id: 1,
+        result: { channels: [{
+            name: 'CH1',
+            times: Float64Array.from([0, 5, 10]),
+            volts: Float64Array.from([0, 1, 2]),
+        }] },
+        channelEnabled: [true],
+    }];
+    activeFileId = 1;
+    currentFilename = 'slow';
+    let capture;
+    triggerDownload = (data) => { capture = data; };
+
+    doExportWAV();
+
+    assert.equal(new DataView(capture).getUint32(24, true), 1);
+});

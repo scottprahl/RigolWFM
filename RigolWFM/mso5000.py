@@ -162,11 +162,9 @@ class Mso5000Waveform:
         return f"x.{self.parser_name}"
 
 
-def _channel_slot(label: str, fallback: int) -> Optional[int]:
+def _channel_slot(label: str, fallback: int) -> int:
     """Map channel labels like `CH2` to zero-based channel slots."""
     label_upper = label.upper()
-    if label_upper.startswith("LA"):
-        return None
     if label_upper.startswith("CH"):
         try:
             index = int(label_upper[2:]) - 1
@@ -354,7 +352,7 @@ def from_file(file_name: str) -> Mso5000Waveform:
             )
 
         slot = _channel_slot(label, analog_slot)
-        if slot is None or slot >= 4:
+        if slot >= 4:
             continue
 
         data = np.frombuffer(waveform.data_raw, dtype="<f4").copy()

@@ -227,8 +227,6 @@ def from_file(file_name: str) -> LeCroyWaveform:
     payload = data[wavedesc_pos:]
 
     # Determine endianness from COMM_ORDER low byte at WAVEDESC offset 34
-    if len(payload) < 35:
-        raise ValueError(f"File '{file_name}' WAVEDESC block is too short")
     is_le = payload[34] == 1
 
     # Determine template version from WAVEDESC offsets 16–31
@@ -248,10 +246,7 @@ def from_file(file_name: str) -> LeCroyWaveform:
     wd = raw.wavedesc
 
     # Decode instrument name (null-terminated ASCII, 16 bytes)
-    try:
-        model_str = wd.instrument_name.split(b"\x00")[0].decode("ascii", errors="ignore").strip()
-    except Exception:
-        model_str = "LeCroy"
+    model_str = wd.instrument_name.split(b"\x00")[0].decode("ascii", errors="ignore").strip()
 
     # --- LECROY_1_0: wave_source is a plain s2, 1-indexed (1=CH1 … 4=CH4) ---
     # --- LECROY_2_3: wave_source is an IntEnum, 0-indexed (0=CH1 … 3=CH4)  ---

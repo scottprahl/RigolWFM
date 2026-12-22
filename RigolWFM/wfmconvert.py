@@ -265,7 +265,7 @@ def sigrok(args: argparse.Namespace, scope_data: RigolWFM.wfm.Wfm, infile: str) 
     # sigrok-cli reports a warning about /dev/stdin not being a regular file,
     # but the conversion works fine.
     try:
-        p = subprocess.run(
+        subprocess.run(
             [
                 "sigrok-cli",
                 "-I",
@@ -289,14 +289,6 @@ def sigrok(args: argparse.Namespace, scope_data: RigolWFM.wfm.Wfm, infile: str) 
         return False
     except Exception as e:
         print(f"An unexpected error occurred: {e}", file=sys.stderr)
-        return False
-
-    if p.returncode != 0:
-        print(f"sigrok-cli returned non-zero exit code: {p.returncode}", file=sys.stderr)
-        print(
-            "See https://sigrok.org/wiki/Sigrok-cli for more information.",
-            file=sys.stderr,
-        )
         return False
 
     if not os.path.isfile(sigrok_name) or os.path.getsize(sigrok_name) == 0:
@@ -578,8 +570,11 @@ def main() -> None:
             if result is False:
                 sys.exit(1)
 
-        except FileNotFoundError:
-            print(f"wfmconvert error: file not found: '{filename}'", file=sys.stderr)
+        except FileNotFoundError as e:
+            if os.path.isfile(filename):  # a companion file is missing
+                print(f"wfmconvert error: {e}", file=sys.stderr)
+            else:
+                print(f"wfmconvert error: file not found: '{filename}'", file=sys.stderr)
             sys.exit(1)
 
         except RigolWFM.wfm.Read_WFM_Error as e:

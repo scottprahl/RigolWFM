@@ -356,7 +356,7 @@ def parse_file(
 
     elif umodel in DS1000D_scopes:
         w = RigolWFM.rigol_1000e_wfm.Rigol1000eWfm.from_file(file_name)  # type: ignore[attr-defined]
-        w.parser_name = "wfm1000e"
+        w.parser_name = "wfm1000d"
         header_name = "DS1000D"
         _mode = w.header.trigger_mode.name
         if _mode == "alt":

@@ -1240,6 +1240,21 @@ function extractDhoVoltCalibration(blocks) {
     return { isDho800: false, calibration: cal };
 }
 
+// The header starts with the total number of samples, and the low byte of a total
+// like 4,000,000 is zero.  The points per channel are stored twice, so they show
+// how many of the zeros before `first` belong to the header.
+function dhoDataSectionStart(dv, first, blocksEnd) {
+    for (var start = first; start > first - 4 && start >= blocksEnd; start -= 1) {
+        var total = dv.getUint32(start, true) + dv.getUint32(start + 4, true) * 4294967296;
+        var nPts = dv.getUint32(start + 24, true);
+        var nChannels = Math.round(total / nPts);
+        if (nPts > 0 && nPts === dv.getUint32(start + 28, true) && nChannels >= 1 && nChannels <= 4) {
+            return start;
+        }
+    }
+    return first;
+}
+
 function findDhoDataSection(buffer, blocksEnd, isDho800) {
     var bytes = new Uint8Array(buffer);
     var dv = new DataView(buffer);
@@ -1248,9 +1263,10 @@ function findDhoDataSection(buffer, blocksEnd, isDho800) {
     while (offset < bytes.length && bytes[offset] === 0) {
         offset += 1;
     }
-    if (offset + 40 >= bytes.length || offset + 28 > bytes.length) {
+    if (offset + 40 >= bytes.length) {
         return null;
     }
+    offset = dhoDataSectionStart(dv, offset, blocksEnd);
 
     var nPtsU64 = dv.getUint32(offset, true) + dv.getUint32(offset + 4, true) * 4294967296;
     var totalPts;
@@ -1957,9 +1973,11 @@ function parseIsf(buffer) {
     var vscale = fields['vscale'] ? parseFloat(fields['vscale']) : 0.0;
     var wfid = fields['wfid'] || '';
 
-    // Trim trailing CR/LF (not null bytes — they are valid sample data)
-    var dataEnd = curveData.length;
-    while (dataEnd > 0 && (curveData[dataEnd - 1] === 0x0A || curveData[dataEnd - 1] === 0x0D)) {
+    // Drop anything after the samples, such as a trailing newline.  Go by the
+    // declared length: a sample can end in the same byte as a newline.
+    var declared = /^\d+$/.test(w.byteCountStr) ? parseInt(w.byteCountStr, 10) : nrPt * (bytNr === 1 ? 1 : 2);
+    var dataEnd = declared > 0 ? Math.min(declared, curveData.length) : curveData.length;
+    while (!(declared > 0) && dataEnd > 0 && (curveData[dataEnd - 1] === 0x0A || curveData[dataEnd - 1] === 0x0D)) {
         dataEnd--;
     }
     var dataBytes = curveData.buffer.slice(curveData.byteOffset, curveData.byteOffset + dataEnd);
@@ -5434,7 +5452,7 @@ function doExportWAV() {
     var ch0 = chs[0];
     var spp = npts > 1 ? (ch0.times[npts - 1] - ch0.times[0]) / (npts - 1) : 1e-6;
     var maxU32 = 4294967295;
-    var sampleRate = Math.min(Math.round(1 / spp), Math.floor(maxU32 / Math.max(nch, 1)));
+    var sampleRate = Math.min(Math.max(Math.round(1 / spp), 1), Math.floor(maxU32 / Math.max(nch, 1)));
     var scaled = chs.map(function(ch) {
         var vMin = Infinity;
         var vMax = -Infinity;
@@ -6602,75 +6620,71 @@ function yokogawaExtractChannels(hdr, wvfBuffer, filename) {
     var isLe = hdr.endian.toUpperCase() !== 'BIG';
     var channels = [];
 
-    for (var g = 0; g < hdr.groups.length; g++) {
-        var grp = hdr.groups[g];
-        // Show only the last (most recent) history block for each trace
-        var bShow = grp.blockNumber - 1;
+    // Show the first history block of the first group, as the Python library does
+    var traces = hdr.groups.length ? hdr.groups[0].traces : [];
+    for (var t = 0; t < traces.length; t++) {
+        var tr = traces[t];
+        var n = tr.blockSize;
+        if (n <= 0) { continue; }
 
-        for (var t = 0; t < grp.traces.length; t++) {
-            var tr = grp.traces[t];
-            var n = tr.blockSize;
-            if (n <= 0) { continue; }
+        var byteOff = yokogawaWvfByteOffset(hdr, 0, t, 0);
+        var byteLen = n * tr.byteNum;
+        if (byteOff + byteLen > wvfBuffer.byteLength) {
+            throw new Error(
+                'Yokogawa .wvf: trace ' + tr.name + ' data extends beyond end of file.'
+            );
+        }
 
-            var byteOff = yokogawaWvfByteOffset(hdr, g, t, bShow);
-            var byteLen = n * tr.byteNum;
-            if (byteOff + byteLen > wvfBuffer.byteLength) {
-                throw new Error(
-                    'Yokogawa .wvf: trace ' + tr.name + ' data extends beyond end of file.'
-                );
-            }
+        var view = new DataView(wvfBuffer, byteOff, byteLen);
+        var volts = new Float64Array(n);
+        var times = new Float64Array(n);
+        var vr = tr.vResolution;
+        var vo = tr.vOffset;
+        var hr = tr.hResolution;
+        var ho = tr.hOffset;
+        var ill = tr.vIllegal;
 
-            var view = new DataView(wvfBuffer, byteOff, byteLen);
-            var volts = new Float64Array(n);
-            var times = new Float64Array(n);
-            var vr = tr.vResolution;
-            var vo = tr.vOffset;
-            var hr = tr.hResolution;
-            var ho = tr.hOffset;
-            var ill = tr.vIllegal;
-
-            for (var i = 0; i < n; i++) {
-                times[i] = ho + hr * i;
-                var raw;
-                if (tr.isFloat) {
-                    raw = tr.byteNum === 4
-                        ? view.getFloat32(i * tr.byteNum, isLe)
-                        : view.getFloat64(i * tr.byteNum, isLe);
-                    volts[i] = raw * vr + vo;
+        for (var i = 0; i < n; i++) {
+            times[i] = ho + hr * i;
+            var raw;
+            if (tr.isFloat) {
+                raw = tr.byteNum === 4
+                    ? view.getFloat32(i * tr.byteNum, isLe)
+                    : view.getFloat64(i * tr.byteNum, isLe);
+                volts[i] = raw * vr + vo;
+            } else {
+                raw = tr.byteNum === 1
+                    ? (tr.isSigned ? view.getInt8(i)         : view.getUint8(i))
+                    : tr.byteNum === 2
+                        ? (tr.isSigned ? view.getInt16(i * 2, isLe) : view.getUint16(i * 2, isLe))
+                        : (tr.isSigned ? view.getInt32(i * 4, isLe) : view.getUint32(i * 4, isLe));
+                if (ill !== null && raw === ill) {
+                    volts[i] = NaN;
                 } else {
-                    raw = tr.byteNum === 1
-                        ? (tr.isSigned ? view.getInt8(i)         : view.getUint8(i))
-                        : tr.byteNum === 2
-                            ? (tr.isSigned ? view.getInt16(i * 2, isLe) : view.getUint16(i * 2, isLe))
-                            : (tr.isSigned ? view.getInt32(i * 4, isLe) : view.getUint32(i * 4, isLe));
-                    if (ill !== null && raw === ill) {
-                        volts[i] = NaN;
-                    } else {
-                        volts[i] = raw * vr + vo;
-                    }
+                    volts[i] = raw * vr + vo;
                 }
             }
-
-            var slot = channels.length;
-            var voltPerDiv = (tr.vResolution * 32768) / 5.0;
-            channels.push({
-                name:           tr.name,
-                color:          CH_COLORS[slot % CH_COLORS.length],
-                times:          times,
-                volts:          volts,
-                raw:            proxyRawFromCalibrated(volts),
-                channelNumber:  t + 1,
-                points:         n,
-                coupling:       'DC',
-                voltPerDiv:     voltPerDiv || 1.0,
-                voltOffset:     tr.vOffset,
-                probeValue:     1.0,
-                inverted:       false,
-                timeScale:      n > 1 ? (times[n - 1] - times[0]) / 10.0 : 1e-3,
-                timeOffset:     ho,
-                secondsPerPoint: hr,
-            });
         }
+
+        var slot = channels.length;
+        var voltPerDiv = (tr.vResolution * 32768) / 5.0;
+        channels.push({
+            name:           tr.name,
+            color:          CH_COLORS[slot % CH_COLORS.length],
+            times:          times,
+            volts:          volts,
+            raw:            proxyRawFromCalibrated(volts),
+            channelNumber:  t + 1,
+            points:         n,
+            coupling:       'DC',
+            voltPerDiv:     voltPerDiv || 1.0,
+            voltOffset:     tr.vOffset,
+            probeValue:     1.0,
+            inverted:       false,
+            timeScale:      n > 1 ? (times[n - 1] - times[0]) / 10.0 : 1e-3,
+            timeOffset:     ho,
+            secondsPerPoint: hr,
+        });
     }
 
     return {

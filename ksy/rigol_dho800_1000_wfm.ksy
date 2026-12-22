@@ -46,7 +46,8 @@ doc: |
   ------------
   The data section starts after the zero-padding region that follows the
   last metadata block.  Its offset cannot be determined statically; a
-  sequential scan for the first non-zero byte is required.
+  sequential scan for the first non-zero byte is required.  The header starts
+  up to three bytes earlier when the low bytes of the sample count are zero.
 
   Data section header (40 bytes)::
 

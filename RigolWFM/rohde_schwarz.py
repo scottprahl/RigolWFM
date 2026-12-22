@@ -336,8 +336,6 @@ def _decode_single_acquisition(
                 f"expected {expected_rows} rows, found {xy_rows.size}"
             )
         window = xy_rows[leading_samples : leading_samples + record_length]
-        if window.size != record_length:
-            raise ValueError("Rohde & Schwarz XYDOUBLEFLOAT payload is shorter than its requested RecordLength")
         times = window["time"].astype(np.float64, copy=True)
         x_origin = float(times[0])
         x_increment = (
