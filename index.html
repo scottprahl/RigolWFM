@@ -1,171 +1,68 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RigolWFM Viewer</title>
-<link rel="stylesheet" href="./styles.css">
-</head>
-<body>
+<!--
+  This is the root document for _your_ JupyterLite. Thanks for viewing your source!
+     ___ __   __ _______ __   __ _______ _______ ______   ___     ___ _______ _______
+    |   |  | |  |       |  | |  |       |       |    _ | |   |   |   |       |       |
+    |   |  | |  |    _  |  |_|  |_     _|    ___|   | || |   |   |   |_     _|    ___|
+    |   |  |_|  |   |_| |       | |   | |   |___|   |_||_|   |   |   | |   | |   |___
+ ___|   |       |    ___|_     _| |   | |    ___|    __  |   |___|   | |   | |    ___|
+|       |       |   |     |   |   |   | |   |___|   |  | |       |   | |   | |   |___
+|_______|_______|___|     |___|   |___| |_______|___|  |_|_______|___| |___| |_______|
 
-<div class="main-container" id="main-container">
-  <div class="sidebar">
-    <div class="panel">
-      <button class="sidebar-btn" id="open-btn">&#9654;&ensp;Open &hellip;</button>
-      <button class="sidebar-btn" id="export-btn" disabled>&#8595;&ensp;Export &hellip;</button>
-      <button class="sidebar-btn axis-reset-btn" id="axis-reset-btn" disabled>Reset</button>
-    </div>
-    <div class="panel axis-panel" id="axis-panel">
-      <div class="axis-grid">
-        <label class="axis-field" for="axis-vmin">
-          <span>Min Volts</span>
-          <input id="axis-vmin" class="axis-input" type="text" inputmode="decimal" spellcheck="false" disabled>
-        </label>
-        <label class="axis-field" for="axis-vmax">
-          <span>Max Volts</span>
-          <input id="axis-vmax" class="axis-input" type="text" inputmode="decimal" spellcheck="false" disabled>
-        </label>
-        <label class="axis-field" for="axis-tmin">
-          <span>Min Time</span>
-          <input id="axis-tmin" class="axis-input" type="text" inputmode="decimal" spellcheck="false" disabled>
-        </label>
-        <label class="axis-field" for="axis-tmax">
-          <span>Max Time</span>
-          <input id="axis-tmax" class="axis-input" type="text" inputmode="decimal" spellcheck="false" disabled>
-        </label>
-      </div>
-      <label class="axis-toggle" for="show-legend-toggle">
-        <input id="show-legend-toggle" type="checkbox">
-        <span>Show Legend</span>
-      </label>
-      <label class="axis-toggle" for="show-fine-grid-toggle">
-        <input id="show-fine-grid-toggle" type="checkbox" checked>
-        <span>Show Fine Grid</span>
-      </label>
-      <label class="axis-toggle" for="light-mode-toggle">
-        <input id="light-mode-toggle" type="checkbox">
-        <span>Light Mode</span>
-      </label>
-    </div>
-    <div class="panel panel-files" id="files-panel">
-      <div id="file-list" class="file-list"></div>
-    </div>
-  </div>
+Code: https://github.com/jupyterlite/jupyterlite
+Demo: https://jupyterlite.rtfd.io/en/latest/try
 
-  <div class="content-area">
-    <div class="display-area" id="display-area">
-      <div id="drop-zone">
-        <div class="dz-icon">&#11123;</div>
-        <div class="dz-main">Drop one or more waveform files here</div>
-        <div class="dz-hint">Rigol DS/MSO/DHO &nbsp;&middot;&nbsp; Agilent / Keysight .bin &nbsp;&middot;&nbsp; Rohde &amp; Schwarz RTP .bin &nbsp;&middot;&nbsp; Siglent .bin &nbsp;&middot;&nbsp; LeCroy .trc &nbsp;&middot;&nbsp; Tektronix .wfm/.isf &nbsp;&middot;&nbsp; Yokogawa .hdr+.wvf</div>
-      </div>
-      <canvas id="scope"></canvas>
-      <div id="zoom-rect"></div>
-      <div id="error-box" role="alert" aria-live="assertive" aria-hidden="true">
-        <button type="button" id="error-box-close" class="error-box-close" aria-label="Close error">&times;</button>
-        <div id="error-box-message"></div>
-      </div>
-    </div>
-  </div>
-</div>
+# FILES
 
-<div id="channel-tooltip" class="channel-tooltip">
-  <pre id="channel-tooltip-text"></pre>
-</div>
+Your JupyterLite is structured like this:
 
-<div id="drag-overlay">
-  <div class="drag-content">
-    <span class="drag-icon">&#11123;</span>
-    <span class="drag-label">Drop to open</span>
-  </div>
-</div>
+    index.html             <---- you are here
+    {:app}/                <---- currently-known: `lab` (semi-required) and `notebook`
+      index.html
+      extensions/
+        {:org}/{:package}/ <---|
+        {:package}/        <---+- federated extensions
+          schema/
+          package.json
+    # TBD
+    files/                 <----- also need to populate `api/contents/`!
+    static/                <----- might save duplication
+      {:app}
 
-<div class="modal-overlay" id="export-modal">
-  <div class="modal-box">
-    <div class="modal-header">
-      <h2>Export Waveform</h2>
-      <button class="modal-close" id="export-modal-close">&times;</button>
-    </div>
+-->
+<html>
+  <head>
+    <!--
+      # jupyter-config-data
 
-    <div class="export-row">
-      <button class="exp-btn" id="exp-csv">CSV</button>
-      <div class="exp-desc">Spreadsheet-compatible, SI-scaled units</div>
-    </div>
+      The JSON in `jupyter-lite.json` is the last that will be loaded by most
+      child `index.html` pages, and every field can be overridden.
 
-    <div class="export-row">
-      <button class="exp-btn" id="exp-info">INFO</button>
-      <div class="exp-desc">Text summary of file</div>
-    </div>
+      See the recognized schema as described in the documentation:
 
-    <div class="export-row">
-      <button class="exp-btn" id="exp-mat">MAT</button>
-      <div class="exp-desc">MATLAB .mat file with numeric arrays for each visible channel</div>
-    </div>
+      - https://jupyterlite.rtfd.io/en/latest/reference/schema.html
 
-    <div class="export-row">
-      <button class="exp-btn" id="exp-npz">NPZ</button>
-      <div class="exp-desc">NumPy archive of arrays: time, start, increment, CH1, D6, ...</div>
-    </div>
+      Notes
+        - fields that...
+          - are relative paths values
+            - will have the parent directory of _this_ file appended, accounting
+              for "magic" hosts which redirect to `{:path}index.html` to `{:path}`,
+              with or without a slash
+        - some fields, such as `federated_extensions` will be _added together_
+    -->
+    <script id="jupyter-config-data" type="application/json" data-jupyter-lite-root=".">
+      {}
+    </script>
+    <!--
+      # jupyter-lite-root
 
-    <div class="export-row">
-      <button class="exp-btn" id="exp-png">PNG</button>
-      <div class="exp-desc">Raster screenshot of the current view</div>
-    </div>
-
-    <div class="export-row">
-      <button class="exp-btn" id="exp-pwl">PWL</button>
-      <div class="exp-desc">Piecewise linear source for LTspice, keeping the real voltages</div>
-    </div>
-
-    <div class="export-row">
-      <button class="exp-btn" id="exp-sigrok">SR</button>
-      <div class="exp-desc">Sigrok session archive (.sr) for PulseView / sigrok-cli</div>
-    </div>
-
-    <div class="export-row">
-      <button class="exp-btn" id="exp-svg">SVG</button>
-      <div class="exp-desc">Scalable vector image of the current view</div>
-    </div>
-
-    <div class="export-row">
-      <button class="exp-btn" id="exp-wav">WAV</button>
-      <div class="exp-desc">LTspice 8-bit PCM, autoscaled, channels interleaved</div>
-    </div>
-  </div>
-</div>
-
-<script defer src="https://cdn.jsdelivr.net/npm/kaitai-struct/KaitaiStream.js"></script>
-<script defer src="./Rigol1000bWfm.js"></script>
-<script defer src="./Rigol1000cWfm.js"></script>
-<script defer src="./Rigol1000eWfm.js"></script>
-<script defer src="./Rigol1000zWfm.js"></script>
-<script defer src="./Rigol2000Wfm.js"></script>
-<script defer src="./Rigol4000Wfm.js"></script>
-<script defer src="./Rigol6000Wfm.js"></script>
-<script defer src="./RigolDho8001000Wfm.js"></script>
-<script defer src="./RigolMso5000Bin.js"></script>
-<script defer src="./Rigol70008000Bin.js"></script>
-<script defer src="./RigolDho8001000Bin.js"></script>
-<script defer src="./AgilentAgxxBin.js"></script>
-<script defer src="./RohdeSchwarzRtpWfmBin.js"></script>
-<script defer src="./SiglentOldBin.js"></script>
-<script defer src="./SiglentV01Bin.js"></script>
-<script defer src="./SiglentV02Bin.js"></script>
-<script defer src="./SiglentV1Bin.js"></script>
-<script defer src="./SiglentV2Bin.js"></script>
-<script defer src="./SiglentV3Bin.js"></script>
-<script defer src="./SiglentV4Bin.js"></script>
-<script defer src="./SiglentV5Bin.js"></script>
-<script defer src="./SiglentV6Bin.js"></script>
-<script defer src="./Lecroy23LeTrc.js"></script>
-<script defer src="./Lecroy23BeTrc.js"></script>
-<script defer src="./Lecroy10LeTrc.js"></script>
-<script defer src="./Lecroy10BeTrc.js"></script>
-<script defer src="./TektronixWfm001LeWfm.js"></script>
-<script defer src="./TektronixWfm001BeWfm.js"></script>
-<script defer src="./TektronixWfm002LeWfm.js"></script>
-<script defer src="./TektronixWfm002BeWfm.js"></script>
-<script defer src="./TektronixInternalIsf.js"></script>
-<script defer src="./app.js?v=20260404-zlogic"></script>
-</body>
+      The source of truth for relative path locations. The `.` means _this_
+      is the root, and will redirect to the `appUrl` defined in
+      `.jupyter-lite/#jupyter-config-data`.
+    -->
+    <script type="module">
+      await import('./config-utils.js');
+    </script>
+    <!-- that's it, there shouldn't be anything below here in head! -->
+  </head>
 </html>
