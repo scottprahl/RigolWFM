@@ -1,7 +1,7 @@
 Changelog
 =========
 
-1.6.2 (unreleased)
+1.6.2 (2026-12-24)
 ------------------
 * fix ``Wfm.from_url()`` on Windows, which failed for most formats because the downloaded file was still open
 * close waveform files after reading them, so that they can be moved or deleted on Windows
@@ -14,7 +14,7 @@ Changelog
 * fix tests that failed on Windows because of the backslashes in paths
 * add ``make lite-deploy`` protection, so that it cannot replace the web viewer, and remove more files with ``make realclean``
 
-1.6.1 (2026-12-24)
+1.6.1 (unreleased)
 ------------------
 * make WAV export use the enabled, normalized channel selection, so a single-channel capture exports as mono without ``--channel`` and duplicate or stray characters do not create extra channels
 * encode flat traces as silence in both Python and ``wfmview`` WAV exports, and keep the full requested trim window when a logic-only capture is trimmed near its end
