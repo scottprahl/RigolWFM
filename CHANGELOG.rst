@@ -1,7 +1,7 @@
 Changelog
 =========
 
-1.6.1 (unreleased)
+1.6.1 (2026-12-24)
 ------------------
 * make WAV export use the enabled, normalized channel selection, so a single-channel capture exports as mono without ``--channel`` and duplicate or stray characters do not create extra channels
 * encode flat traces as silence in both Python and ``wfmview`` WAV exports, and keep the full requested trim window when a logic-only capture is trimmed near its end

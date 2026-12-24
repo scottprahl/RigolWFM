@@ -3,21 +3,18 @@ authors:
   given-names: Scott
   orcid: https://orcid.org/0000-0003-1468-6851
 cff-version: 1.2.0
-date-released: '2026-09-11'
+date-released: '2026-12-24'
 doi: 10.5281/zenodo.8411557
-message: >-
-  Please cite the version of RigolWFM you used. Its DOI appears in Zenodo's Versions
-  list. The DOI in this file covers all versions.
-abstract: >-
-  RigolWFM reads binary waveform files saved by digital oscilloscopes and
-  converts them to scaled voltage and time arrays.  It supports Rigol
-  DS1000B/C/D/E/Z, DS2000, DS4000, DS6000, DHO800/1000, and MSO5000/7000/8000
-  scopes, as well as Siglent .bin, Tektronix .wfm/.isf, LeCroy .trc,
-  Agilent/Keysight .bin, Rohde & Schwarz RTP .bin, and Yokogawa .wfm/.wvf
-  files.  The binary layouts are described in Kaitai Struct, from which the
-  parsers are generated.  It provides a Python API, the wfmconvert command
-  line tool for export to CSV, WAV, and sigrok formats, and a browser-based
+message: Please cite the version of RigolWFM you used. Its DOI appears in Zenodo's
+  Versions list. The DOI in this file covers all versions.
+abstract: RigolWFM reads binary waveform files saved by digital oscilloscopes and
+  converts them to scaled voltage and time arrays.  It supports Rigol DS1000B/C/D/E/Z,
+  DS2000, DS4000, DS6000, DHO800/1000, and MSO5000/7000/8000 scopes, as well as Siglent
+  .bin, Tektronix .wfm/.isf, LeCroy .trc, Agilent/Keysight .bin, Rohde & Schwarz RTP
+  .bin, and Yokogawa .wfm/.wvf files.  The binary layouts are described in Kaitai
+  Struct, from which the parsers are generated.  It provides a Python API, the wfmconvert
+  command line tool for export to CSV, WAV, and sigrok formats, and a browser-based
   viewer.
 title: 'RigolWFM: A utility to process oscilloscope waveform files'
 url: https://zenodo.org/badge/latestdoi/244228290
-version: 1.6.0
+version: 1.6.1
