@@ -1,5 +1,7 @@
 """Tests of the command line that run in this process, mostly of its error messages."""
 
+import io
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -103,8 +105,8 @@ def test_sigrok(run, tmp_path, sigrok):
     """The samples are sent to sigrok-cli, and existing files are kept."""
     commands = []
 
-    def save(command, **options):
-        commands.append((command, options["input"]))
+    def save(command, **_options):
+        commands.append((command, Path(command[command.index("-i") + 1]).read_text(encoding="utf-8")))
         Path(command[-1]).write_text("saved")
 
     sigrok(save)
@@ -175,6 +177,48 @@ def test_errors(run, arguments, code, message):
     result = run(*arguments)
     assert result[0] == code
     assert message in result[2]
+
+
+def test_wildcards(run):
+    """Windows shells do not expand wildcards, so `wfmconvert` does."""
+    code, output, _ = run("info", str(_FILES / "wfm" / "DS1102E-[AB].wfm"))
+    assert code == 0
+    assert "DS1102E-A.wfm" in output
+    assert "DS1102E-B.wfm" in output
+    code, _, errors = run("info", "missing*.wfm")
+    assert code == 1
+    assert "file not found: 'missing*.wfm'" in errors
+
+
+@pytest.mark.parametrize("action", ["csv", "pwl", "npz", "mat", "wav", "png"])
+def test_output_that_cannot_be_written(run, tmp_path, action):
+    """The reason is shown, such as when Excel has the file open on Windows."""
+    (tmp_path / f"DS1102E-A.{action}").mkdir()
+    code, _, errors = run("--channel", "1", action, _DS1102E)
+    assert code == 1
+    assert "wfmconvert error: [Errno" in errors
+
+
+@pytest.mark.parametrize("arguments", [["--help"], ["info", _DS1102E]])
+@pytest.mark.parametrize("encoding", ["ascii", "cp932", "cp1252"])
+def test_output_encodings(arguments, encoding):
+    """Characters that the encoding does not have are replaced, instead of failing."""
+    result = subprocess.run(
+        [sys.executable, "-P", "-m", "RigolWFM.wfmconvert", *arguments],
+        env=os.environ | {"PYTHONIOENCODING": encoding, "PYTHONUTF8": "0"},
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout
+
+
+def test_output_without_an_encoding(run, monkeypatch):
+    """Output that is only text in memory also works."""
+    stream = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", stream)
+    assert run("info", _DS1102E)[0] == 0
+    assert "DS1000E" in stream.getvalue()
 
 
 def test_no_valid_channels(run):

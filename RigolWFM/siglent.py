@@ -29,6 +29,7 @@ import math
 import os
 import struct
 import typing
+from pathlib import Path
 from typing import Any, Optional
 
 import numpy as np
@@ -402,24 +403,25 @@ def detect_revision(file_name: str) -> str:
 def parse_low_level(file_name: str) -> tuple[str, Any]:
     """Parse a Siglent waveform file into its revision-specific Kaitai object."""
     revision = detect_revision(file_name)
+    data = Path(file_name).read_bytes()
     if revision == "old":
-        return revision, _SiglentOldPlatform.from_file(file_name)
+        return revision, _SiglentOldPlatform.from_bytes(data)
     if revision == "v0_1":
-        return revision, _SiglentV01.from_file(file_name)
+        return revision, _SiglentV01.from_bytes(data)
     if revision == "v0_2":
-        return revision, _SiglentV02.from_file(file_name)
+        return revision, _SiglentV02.from_bytes(data)
     if revision == "v1":
-        return revision, _SiglentV1.from_file(file_name)
+        return revision, _SiglentV1.from_bytes(data)
     if revision == "v2":
-        return revision, _SiglentV2.from_file(file_name)
+        return revision, _SiglentV2.from_bytes(data)
     if revision == "v3":
-        return revision, _SiglentV3.from_file(file_name)
+        return revision, _SiglentV3.from_bytes(data)
     if revision == "v4":
-        return revision, _SiglentV4.from_file(file_name)
+        return revision, _SiglentV4.from_bytes(data)
     if revision == "v5":
-        return revision, _SiglentV5.from_file(file_name)
+        return revision, _SiglentV5.from_bytes(data)
     if revision == "v6":
-        return revision, _SiglentV6.from_file(file_name)
+        return revision, _SiglentV6.from_bytes(data)
     raise ValueError(f"Unsupported Siglent revision: {revision}")
 
 

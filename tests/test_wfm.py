@@ -1,7 +1,9 @@
 """Tests of model detection and of the methods of `Wfm`."""
 
+import gc
 import io
 import struct
+import warnings
 import wave
 from pathlib import Path
 from types import SimpleNamespace
@@ -253,6 +255,41 @@ def test_from_url_without_a_file_name(monkeypatch):
     assert waveform.basename == "downloaded_waveform.wfm"
     assert waveform.original_name == "https://example.com/"
     assert Wfm.from_url("https://example.com/capture", "E").basename == "capture"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "wfm/DS1204B-A.wfm",
+        "wfm/DS1202CA-A.wfm",
+        "wfm/DS1102E-A.wfm",
+        "wfm/DS1054Z-A.wfm",
+        "wfm/DS2072A-1.wfm",
+        "wfm/DS4022-A.wfm",
+        "bin/MSO5000-A.bin",
+        "bin/DHO1074.bin",
+        "bin/agilent_1.bin",
+        "bin/SDS814X-4v5-dc.bin",
+        "rs/rs_rtp_01.bin",
+    ],
+)
+def test_files_are_closed(name):
+    """A file that is still open cannot be deleted on Windows, so `from_url` would fail."""
+    gc.collect()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        Wfm.from_file(str(_FILES / name))
+        gc.collect()
+    assert not [str(warning.message) for warning in caught if warning.category is ResourceWarning]
+
+
+@pytest.mark.parametrize("name", ["10:20:30.wfm", "10%3A20%3A30.wfm"])
+def test_from_url_with_a_name_that_windows_does_not_allow(monkeypatch, name):
+    """The temporary copy has a name that every system allows."""
+    monkeypatch.setattr(requests, "get", lambda *_args, **_kwargs: _reply(Path(_DS1102E).read_bytes()))
+    waveform = Wfm.from_url(f"https://example.com/{name}")
+    assert waveform.basename == "10:20:30.wfm"
+    assert Path(waveform.file_name).name == "10_20_30.wfm"
 
 
 def test_from_url_errors(monkeypatch):

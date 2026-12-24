@@ -8,7 +8,9 @@ WHEEL_TEST_DEPS := pytest pytest-xdist pyyaml
 # the viewer is JavaScript, so its tests run with the linters instead of in pytest
 EXTRA_LINTS     := mypy-check ksy-check js-test
 RCHECK_PREP     := parsers
-REALCLEAN_PATHS := docs/tables/*_table.rst .generated_*_parsers.stamp
+REALCLEAN_PATHS := docs/tables/*_table.rst .generated_*_parsers.stamp .pylint.d .uv-cache
+# gh-pages is the web viewer, so lite-deploy must not run
+PAGES_TARGET    := web-deploy
 
 include common.mk
 
@@ -76,7 +78,6 @@ web-check: js
 	@$(MAKE) js-test
 	$(RUN) pytest $(PYTEST_OPTS) tests/test_wfmview.py
 
-# The viewer is the whole gh-pages site.  `make lite-deploy` would replace it.
 ## web-deploy     - Test the web viewer and upload it to github
 .PHONY: web-deploy
 web-deploy: web-check

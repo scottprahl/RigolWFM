@@ -9,6 +9,7 @@ Rigol families.
 Non-Rigol vendors (LeCroy, Tektronix) are handled directly in ``wfm.py``.
 """
 
+from pathlib import Path
 from typing import Any, Optional
 
 import RigolWFM.channel
@@ -339,7 +340,7 @@ def parse_file(
     trigger_info: dict = {}
 
     if umodel in DS1000B_scopes:
-        w = RigolWFM.rigol_1000b_wfm.Rigol1000bWfm.from_file(file_name)  # type: ignore[attr-defined]
+        w = RigolWFM.rigol_1000b_wfm.Rigol1000bWfm.from_bytes(Path(file_name).read_bytes())  # type: ignore[attr-defined]
         header_name = "DS1000B"
         trigger_info = {
             "mode": w.header.trigger_mode.name,
@@ -347,7 +348,7 @@ def parse_file(
         }
 
     elif umodel in DS1000C_scopes:
-        w = RigolWFM.rigol_1000c_wfm.Rigol1000cWfm.from_file(file_name)  # type: ignore[attr-defined]
+        w = RigolWFM.rigol_1000c_wfm.Rigol1000cWfm.from_bytes(Path(file_name).read_bytes())  # type: ignore[attr-defined]
         header_name = "DS1000C"
         trigger_info = {
             "mode": w.header.trigger_mode.name,
@@ -355,7 +356,7 @@ def parse_file(
         }
 
     elif umodel in DS1000D_scopes:
-        w = RigolWFM.rigol_1000e_wfm.Rigol1000eWfm.from_file(file_name)  # type: ignore[attr-defined]
+        w = RigolWFM.rigol_1000e_wfm.Rigol1000eWfm.from_bytes(Path(file_name).read_bytes())  # type: ignore[attr-defined]
         w.parser_name = "wfm1000d"
         header_name = "DS1000D"
         _mode = w.header.trigger_mode.name
@@ -370,7 +371,7 @@ def parse_file(
             trigger_info["mode"] = _mode
 
     elif umodel in DS1000E_scopes:
-        w = RigolWFM.rigol_1000e_wfm.Rigol1000eWfm.from_file(file_name)  # type: ignore[attr-defined]
+        w = RigolWFM.rigol_1000e_wfm.Rigol1000eWfm.from_bytes(Path(file_name).read_bytes())  # type: ignore[attr-defined]
         header_name = "DS1000E"
         _mode = w.header.trigger_mode.name
         if _mode == "alt":
@@ -384,17 +385,17 @@ def parse_file(
             trigger_info["mode"] = _mode
 
     elif umodel in DS1000Z_scopes:
-        w = RigolWFM.rigol_1000z_wfm.Rigol1000zWfm.from_file(file_name)  # type: ignore[attr-defined]
+        w = RigolWFM.rigol_1000z_wfm.Rigol1000zWfm.from_bytes(Path(file_name).read_bytes())  # type: ignore[attr-defined]
         header_name = w.preheader.model_number
 
     elif umodel in DS2000_scopes:
-        w = RigolWFM.rigol_2000_wfm.Rigol2000Wfm.from_file(file_name)  # type: ignore[attr-defined]
+        w = RigolWFM.rigol_2000_wfm.Rigol2000Wfm.from_bytes(Path(file_name).read_bytes())  # type: ignore[attr-defined]
         header_name = "DS2000"
         serial_number = getattr(w.header, "serial_number", w.header.model_number)
         trigger_info = _decode_ds2000_trigger(w)
 
     elif umodel in DS4000_scopes:
-        w = RigolWFM.rigol_4000_wfm.Rigol4000Wfm.from_file(file_name)  # type: ignore[attr-defined]
+        w = RigolWFM.rigol_4000_wfm.Rigol4000Wfm.from_bytes(Path(file_name).read_bytes())  # type: ignore[attr-defined]
         header_name = "DS4000"
         serial_number = getattr(w.header, "serial_number", w.header.model_number)
         trigger_info = _decode_ds4000_trigger(w)
@@ -416,7 +417,7 @@ def parse_file(
         header_name = w.header.model_number or "MSO8000"
 
     elif umodel in DS6000_scopes:
-        w = RigolWFM.rigol_6000_wfm.Rigol6000Wfm.from_file(file_name)  # type: ignore[attr-defined]
+        w = RigolWFM.rigol_6000_wfm.Rigol6000Wfm.from_bytes(Path(file_name).read_bytes())  # type: ignore[attr-defined]
         header_name = w.header.model_number
 
     elif umodel in DHO1000_scopes:

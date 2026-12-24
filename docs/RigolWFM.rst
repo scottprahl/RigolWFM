@@ -28,29 +28,29 @@ Rigol Family Helpers
 
 .. automodapi:: RigolWFM.dho
    :no-inheritance-diagram:
-   :skip: Any, BytesIO, IntEnum, KaitaiStream
+   :skip: Any, BytesIO, IntEnum, KaitaiStream, Path
 
 .. automodapi:: RigolWFM.mso5000
    :no-inheritance-diagram:
-   :skip: Any, IntEnum
+   :skip: Any, IntEnum, Path
 
 .. automodapi:: RigolWFM.mso5074
    :no-inheritance-diagram:
 
 .. automodapi:: RigolWFM.mso7000_8000
    :no-inheritance-diagram:
-   :skip: Any, ChannelHeader, Header
+   :skip: Any, ChannelHeader, Header, Path
 
 Vendor Adapters
 ---------------
 
 .. automodapi:: RigolWFM.agilent
    :no-inheritance-diagram:
-   :skip: Any, ChannelHeader
+   :skip: Any, ChannelHeader, Path
 
 .. automodapi:: RigolWFM.siglent
    :no-inheritance-diagram:
-   :skip: Any
+   :skip: Any, Path
 
 .. automodapi:: RigolWFM.lecroy
    :no-inheritance-diagram:
@@ -66,7 +66,7 @@ Vendor Adapters
 
 .. automodapi:: RigolWFM.rohde_schwarz
    :no-inheritance-diagram:
-   :skip: Any, ChannelHeader
+   :skip: Any, ChannelHeader, Path
 
 .. automodapi:: RigolWFM.yokogawa
    :no-inheritance-diagram:

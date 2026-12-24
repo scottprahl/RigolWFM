@@ -15,6 +15,7 @@ Shared helper types (ChannelHeader, Header, _channel_slot, etc.) are imported
 from `RigolWFM.mso5000` rather than duplicated here.
 """
 
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -52,7 +53,7 @@ class Mso7000_8000Waveform:
 def from_file(file_name: str) -> Mso7000_8000Waveform:
     """Parse a Rigol 7000/8000 `.bin` file and normalize it for `Wfm.from_file()`."""
     Rigol70008000Bin: Any = RigolWFM.rigol_7000_8000_bin.Rigol70008000Bin  # type: ignore[attr-defined]
-    raw = Rigol70008000Bin.from_file(file_name)
+    raw = Rigol70008000Bin.from_bytes(Path(file_name).read_bytes())
     supported_buffer_types = {
         Rigol70008000Bin.BufferTypeEnum.normal_float32,
         Rigol70008000Bin.BufferTypeEnum.maximum_float32,

@@ -150,7 +150,7 @@ def test_wfmconvert_pwl(tmp_path, capture):
 
 def test_wfmconvert_pwl_uses_the_only_enabled_channel(tmp_path):
     """A single-channel capture should not need an explicit `--channel`."""
-    run_command(f"wfmconvert --model E --output-dir {tmp_path} pwl tests/files/wfm/DS1102E-A.wfm")
+    run_command(f"wfmconvert --model E --output-dir {_quote(tmp_path)} pwl tests/files/wfm/DS1102E-A.wfm")
 
     rows = (tmp_path / "DS1102E-A.pwl").read_text(encoding="utf-8").splitlines()
     assert len(rows) > 1
@@ -162,12 +162,14 @@ def test_wfmconvert_pwl_uses_the_only_enabled_channel(tmp_path):
 
 def test_wfmconvert_pwl_rejects_several_enabled_channels(tmp_path):
     """PWL drives one node, so a two-channel capture must be narrowed first."""
-    result = run_command_failure(f"wfmconvert --model E --output-dir {tmp_path} pwl tests/files/wfm/DS1102E-D.wfm")
+    result = run_command_failure(
+        f"wfmconvert --model E --output-dir {_quote(tmp_path)} pwl tests/files/wfm/DS1102E-D.wfm"
+    )
 
     assert "only one channel" in result.stderr
     assert not list(Path(tmp_path).glob("*.pwl"))
 
-    run_command(f"wfmconvert --model E --channel 2 --output-dir {tmp_path} pwl tests/files/wfm/DS1102E-D.wfm")
+    run_command(f"wfmconvert --model E --channel 2 --output-dir {_quote(tmp_path)} pwl tests/files/wfm/DS1102E-D.wfm")
     assert (tmp_path / "DS1102E-D.pwl").is_file()
 
 

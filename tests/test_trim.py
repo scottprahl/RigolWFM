@@ -1,5 +1,6 @@
 """Tests for trimming waveforms to a window around the displayed point."""
 
+import shlex
 from pathlib import Path
 
 import pytest
@@ -142,10 +143,12 @@ def test_logic_only_trim_slides_window_inside_record_at_end():
 
 def test_trim_is_applied_by_the_command_line(tmp_path):
     """`--trim` should shorten the exported file."""
-    run_command(f"wfmconvert --model E --output-dir {tmp_path} csv {_ANALOG}")
+    run_command(f"wfmconvert --model E --output-dir {shlex.quote(str(tmp_path))} csv {shlex.quote(_ANALOG)}")
     full_rows = len((tmp_path / "DS1102E-A.csv").read_text(encoding="utf-8").splitlines())
 
-    run_command(f"wfmconvert --model E --force --output-dir {tmp_path} --trim 1ms csv {_ANALOG}")
+    run_command(
+        f"wfmconvert --model E --force --output-dir {shlex.quote(str(tmp_path))} --trim 1ms csv {shlex.quote(_ANALOG)}"
+    )
     trimmed_rows = len((tmp_path / "DS1102E-A.csv").read_text(encoding="utf-8").splitlines())
 
     assert trimmed_rows < full_rows
@@ -157,7 +160,9 @@ def test_command_line_rejects_a_bad_trim_duration(tmp_path, duration):
     """A duration that is not a positive number should fail loudly."""
     # `--trim=-1ms` rather than `--trim -1ms`: argparse takes a leading dash for
     # another option and rejects it before the value ever reaches wfmconvert.
-    result = run_command_failure(f"wfmconvert --model E --output-dir {tmp_path} --trim={duration} csv {_ANALOG}")
+    result = run_command_failure(
+        f"wfmconvert --model E --output-dir {shlex.quote(str(tmp_path))} --trim={duration} csv {shlex.quote(_ANALOG)}"
+    )
 
     assert "wfmconvert error" in result.stderr
     assert not list(Path(tmp_path).glob("*.csv"))

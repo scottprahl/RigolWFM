@@ -31,6 +31,7 @@ one stable DHO entry point.
 import struct
 import zlib
 from enum import IntEnum
+from pathlib import Path
 from typing import Any, Optional
 
 import numpy as np
@@ -394,7 +395,7 @@ def _parse_model(blocks: list[tuple[Any, bytes, int]]) -> str:
 
 def _from_bin(file_name: str) -> DhoWaveform:
     """Parse a DHO `.bin` file and normalize it for `Wfm.from_file()`."""
-    raw = _RigolDho8001000Bin.from_file(file_name)
+    raw = _RigolDho8001000Bin.from_bytes(Path(file_name).read_bytes())
     supported_buffer_types = {
         _RigolDho8001000Bin.BufferTypeEnum.float32_normal,
         _RigolDho8001000Bin.BufferTypeEnum.float32_maximum,

@@ -13,6 +13,7 @@ analog float32 records and logic-analyzer records such as the checked-in
 
 import os
 from enum import IntEnum
+from pathlib import Path
 from typing import Any, Optional
 
 import numpy as np
@@ -282,7 +283,7 @@ def from_file(file_name: str) -> Mso5000Waveform:
     """Parse a Rigol MSO5000 `.bin` file and normalize it for `Wfm.from_file()`."""
     RigolMso5000Bin: Any = RigolWFM.rigol_mso5000_bin.RigolMso5000Bin  # type: ignore[attr-defined]
     try:
-        raw = RigolMso5000Bin.from_file(file_name)
+        raw = RigolMso5000Bin.from_bytes(Path(file_name).read_bytes())
     except Exception as exc:
         if _looks_like_malformed_5074(file_name):
             raise ValueError(

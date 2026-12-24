@@ -15,6 +15,7 @@ Example:
 
 """
 
+import io
 import os
 import os.path
 import re
@@ -466,6 +467,19 @@ def _sanitize_export_name(name: str, used: set[str]) -> str:
     return sanitized
 
 
+def _csv_rows(columns: list[tuple[str, npt.NDArray[Any]]]) -> str:
+    """Return rows of comma separated values, given the format and the values of each column.
+
+    The text is joined in blocks.  Adding each row to one string takes time that
+    grows with the square of the number of rows on Windows.
+    """
+    blocks = []
+    for start in range(0, len(columns[0][1]), 65536):
+        texts = [[fmt % value for value in values[start : start + 65536].tolist()] for fmt, values in columns]
+        blocks.append("\n".join(map(",".join, zip(*texts))) + "\n")
+    return "".join(blocks)
+
+
 def _write_binary_output(filename: str | os.PathLike[str] | IO[bytes], payload: bytes) -> None:
     """Write a binary payload to a path or writable binary file object."""
     if isinstance(filename, (str, os.PathLike)):
@@ -817,7 +831,7 @@ class Wfm:
             r.raise_for_status()
             payload = r.content
             path = urllib.parse.unquote(u.path)
-            basename = os.path.basename(path)
+            basename = path.rsplit("/", 1)[-1]
             auto_model = model.upper() == "AUTO"
             resolved_model = (
                 _detect_model_from_header(payload[:8192], len(payload), basename or path or url)
@@ -831,7 +845,8 @@ class Wfm:
                 basename += _default_download_suffix(resolved_model, payload[:8192])
 
             with tempfile.TemporaryDirectory() as tmpdir:
-                working_name = os.path.join(tmpdir, basename)
+                # Windows does not allow these characters in the name of a file
+                working_name = os.path.join(tmpdir, re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", basename))
                 with open(working_name, "wb") as handle:
                     handle.write(payload)
 
@@ -848,7 +863,7 @@ class Wfm:
                     model_choice = "auto" if auto_model else model
                     new_wfm = cls.from_file(working_name, model_choice, selected)
                     new_wfm.original_name = url
-                    new_wfm.basename = os.path.basename(path) or basename
+                    new_wfm.basename = path.rsplit("/", 1)[-1] or basename
                     return new_wfm
                 except (Read_WFM_Error, Parse_WFM_Error, Unknown_Scope_Error):
                     raise
@@ -1195,15 +1210,13 @@ class Wfm:
                 s += ",STATE"
         s += f",{_fmt_float(off)},{_fmt_float(incr)}\n"
 
-        for i in range(n_pts):
-            s += _fmt_float(float(x_values[i]))
-            for _, kind, values in series:
-                if kind == "analog":
-                    s += ",%.2f" % (float(values[i]) * v_scale)
-                else:
-                    s += ",%d" % int(values[i])
-            s += "\n"
-        return s
+        columns: list[tuple[str, npt.NDArray[Any]]] = [("%.17g", x_values)]
+        for _, kind, values in series:
+            if kind == "analog":
+                columns.append(("%.2f", values.astype(np.float64) * v_scale))
+            else:
+                columns.append(("%d", values))
+        return s + _csv_rows(columns)
 
     def pwl(self) -> str:
         """Return a piecewise linear (PWL) table for LTspice.
@@ -1253,10 +1266,6 @@ class Wfm:
         if len(times) == 0 or not series:
             return ""
 
-        def _fmt_float(value: float) -> str:
-            """Format floats with enough precision for sigrok round-trips."""
-            return format(value, ".17g")
-
         s = "X"
         analog_labels = {
             ch.name: f"{ch.name} ({ch.unit.name.upper()})"
@@ -1267,15 +1276,8 @@ class Wfm:
             s += ",%s" % (analog_labels.get(name, name) if kind == "analog" else name)
         s += "\n"
 
-        for i, time_value in enumerate(times):
-            s += _fmt_float(float(time_value))
-            for _, kind, values in series:
-                if kind == "analog":
-                    s += ",%s" % _fmt_float(float(values[i]))
-                else:
-                    s += ",%d" % int(values[i])
-            s += "\n"
-        return s
+        columns = [("%.17g", times), *(("%.17g" if kind == "analog" else "%d", values) for _, kind, values in series)]
+        return s + _csv_rows(columns)
 
     def npz(self, filename: str | os.PathLike[str] | IO[bytes]) -> None:
         """Save waveform arrays as a NumPy `.npz` archive."""
@@ -1370,19 +1372,14 @@ class Wfm:
         # a WAV file needs a whole number of samples per second, so slower captures play back too fast
         sample_rate = int(min(max(round(1.0 / channels[0].seconds_per_point), 1), _MAX_WAV_U32 // (n_channels * 2)))
 
-        wave_target: str | IO[bytes]
-        if isinstance(filename, (str, os.PathLike)):
-            wave_target = os.fspath(filename)
-        else:
-            wave_target = filename
-
-        wavef = wave.open(wave_target, "wb")
+        payload = io.BytesIO()
+        wavef = wave.open(payload, "wb")
         try:
             wavef.setnchannels(n_channels)
             wavef.setsampwidth(2)
             wavef.setframerate(sample_rate)
-            wavef.setcomptype("NONE", "")
             wavef.setnframes(n_pts)
             wavef.writeframes(frames.tobytes())
         finally:
             wavef.close()
+        _write_binary_output(filename, payload.getvalue())

@@ -12,6 +12,7 @@ captures into the existing `Wfm` / `Channel` interfaces.
 import os
 import re
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from typing import Any, Optional
 
 import numpy as np
@@ -369,7 +370,7 @@ def from_file(file_name: str) -> RohdeSchwarzWaveform:
     if not os.path.exists(raw_file_name):
         raise ValueError(f"Companion Rohde & Schwarz payload file not found: {raw_file_name}")
 
-    raw = _RohdeSchwarzRtpWfmBin.from_file(raw_file_name)
+    raw = _RohdeSchwarzRtpWfmBin.from_bytes(Path(raw_file_name).read_bytes())
     expected_format = _expected_format_code(signal_format)
     actual_format = int(raw.format_code)
     if actual_format != expected_format:

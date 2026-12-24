@@ -1,6 +1,19 @@
 Changelog
 =========
 
+1.6.2 (unreleased)
+------------------
+* fix ``Wfm.from_url()`` on Windows, which failed for most formats because the downloaded file was still open
+* close waveform files after reading them, so that they can be moved or deleted on Windows
+* fix saving large captures with ``csv`` and ``sigrok`` on Windows, which could take many minutes; it is faster on every system
+* expand wildcards in ``wfmconvert csv *.wfm``, which Windows shells do not do
+* fix ``wfmconvert sigrok`` on Windows, which does not have ``/dev/stdin``
+* fix ``wfmconvert --help`` and ``info`` when the output is saved or piped on Windows with Python 3.14 or earlier
+* fix ``Wfm.from_url()`` on Windows for names with characters that Windows does not allow, such as colons
+* show a short error instead of a traceback when ``wfmconvert`` cannot write a file, such as one that is open in Excel
+* fix tests that failed on Windows because of the backslashes in paths
+* add ``make lite-deploy`` protection, so that it cannot replace the web viewer, and remove more files with ``make realclean``
+
 1.6.1 (2026-12-24)
 ------------------
 * make WAV export use the enabled, normalized channel selection, so a single-channel capture exports as mono without ``--channel`` and duplicate or stray characters do not create extra channels

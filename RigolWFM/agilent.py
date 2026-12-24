@@ -13,6 +13,7 @@ multiple segments.
 """
 
 import math
+from pathlib import Path
 from typing import Any, Optional
 
 import numpy as np
@@ -153,7 +154,7 @@ def _is_segmented_waveform(wfm_header: Any) -> bool:
 def from_file(file_name: str) -> AgilentWaveform:
     """Parse an Agilent / Keysight `AGxx` `.bin` file and normalize it."""
     AgilentAgxxBin: Any = RigolWFM.agilent_agxx_bin.AgilentAgxxBin  # type: ignore[attr-defined]
-    raw = AgilentAgxxBin.from_file(file_name)
+    raw = AgilentAgxxBin.from_bytes(Path(file_name).read_bytes())
     supported_buffer_types = {
         AgilentAgxxBin.BufferTypeEnum.normal_float32,
         AgilentAgxxBin.BufferTypeEnum.maximum_float32,

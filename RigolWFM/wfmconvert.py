@@ -15,8 +15,11 @@ Command line utility to convert oscilloscope waveform files.
 import re
 import os
 import sys
+import tempfile
 import shutil
 import argparse
+import glob
+import io
 import subprocess
 import textwrap
 from typing import NoReturn
@@ -106,6 +109,22 @@ def _normalize_model_choice(value: str) -> str:
             )
         )
     return canonical
+
+
+def _expand_wildcards(names: list[str]) -> list[str]:
+    """Return the names with wildcards expanded, because Windows shells leave that to the program."""
+    expanded = []
+    for name in names:
+        matches = [] if os.path.exists(name) else sorted(glob.glob(name))
+        expanded.extend(matches or [name])
+    return expanded
+
+
+def _replace_unprintable_characters() -> None:
+    """Print a question mark for characters, such as a micro sign, that the output cannot encode."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
 
 
 def _output_path(infile: str, ext: str, output_dir: str) -> str:
@@ -262,24 +281,18 @@ def sigrok(args: argparse.Namespace, scope_data: RigolWFM.wfm.Wfm, infile: str) 
         )
         return False
 
-    # sigrok-cli reports a warning about /dev/stdin not being a regular file,
-    # but the conversion works fine.
+    # sigrok-cli reads a file, because Windows does not have /dev/stdin
     try:
-        subprocess.run(
-            [
-                "sigrok-cli",
-                "-I",
-                sigrok_input_format,
-                "-i",
-                "/dev/stdin",
-                "-o",
-                sigrok_name,
-            ],
-            input=s,
-            check=True,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
+        with tempfile.TemporaryDirectory() as folder:
+            samples = os.path.join(folder, "samples.csv")
+            with open(samples, "wb") as f:
+                f.write(s.encode(encoding="utf-8"))
+            subprocess.run(
+                ["sigrok-cli", "-I", sigrok_input_format, "-i", samples, "-o", sigrok_name],
+                check=True,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
     except subprocess.CalledProcessError as e:
         print(f"sigrok-cli failed with error: {e.stderr}", file=sys.stderr)
         print(
@@ -395,6 +408,7 @@ def _parse_si(value: str) -> float:
 
 def main() -> None:
     """Parse console command line arguments."""
+    _replace_unprintable_characters()
     parser = _WfmParser(
         prog="wfmconvert",
         description="Convert oscilloscope waveform files to another format.",
@@ -459,10 +473,10 @@ def main() -> None:
         default="auto",
         help=textwrap.dedent("""\
         voltage scaling for WAV output (default: auto).
-          auto:  signal min/max → ±32767.  Waveform shape is preserved;
+          auto:  signal min/max to ±32767.  Waveform shape is preserved;
                  set Vpeak on the LTspice WAV source to half the signal's
                  peak-to-peak voltage.
-          scope: scope ±(4×V/div) range → ±32767.  Zero volts stays at zero;
+          scope: scope ±(4×V/div) range to ±32767.  Zero volts stays at zero;
                  set Vpeak = 4×V/div in LTspice.
         """),
     )
@@ -546,7 +560,7 @@ def main() -> None:
 
     actionMap = {"info": info, "csv": csv, "npz": npz, "mat": mat, "png": png, "wav": wav, "pwl": pwl, "sigrok": sigrok}
 
-    for filename in args.infile:
+    for filename in _expand_wildcards(args.infile):
         try:
             model = args.model
             if model == "auto":
@@ -582,6 +596,10 @@ def main() -> None:
                 print(f"wfmconvert error: file not found: '{filename}'", file=sys.stderr)
             else:
                 print(f"wfmconvert error: could not read '{filename}': {e}", file=sys.stderr)
+            sys.exit(1)
+
+        except OSError as e:  # such as an output file that is open in another program on Windows
+            print(f"wfmconvert error: {e}", file=sys.stderr)
             sys.exit(1)
 
         except RigolWFM.wfm.Unknown_Scope_Error as e:
