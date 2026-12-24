@@ -230,7 +230,7 @@ Citation
 
 To cite the latest release use
 
-Prahl, S. (2026). *RigolWFM: A utility to process oscilloscope waveform files* (Version 1.6.2) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.8411557
+Prahl, S. (2026). *RigolWFM: A utility to process oscilloscope waveform files* (Version 1.6.3) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.8411557
 
 To cite a specific release, visit the Zenodo link above to find the appropriate DOI.
 
@@ -244,7 +244,7 @@ BibTeX:
       url     = {https://github.com/scottprahl/RigolWFM},
       doi     = {10.5281/zenodo.8411557},
       year    = {2026},
-      version = {1.6.2},
+      version = {1.6.3},
       publisher = {Zenodo}
     }
 

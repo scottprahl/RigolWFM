@@ -17,4 +17,4 @@ abstract: RigolWFM reads binary waveform files saved by digital oscilloscopes an
   viewer.
 title: 'RigolWFM: A utility to process oscilloscope waveform files'
 url: https://zenodo.org/badge/latestdoi/244228290
-version: 1.6.2
+version: 1.6.3

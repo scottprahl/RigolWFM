@@ -1,7 +1,11 @@
 Changelog
 =========
 
-1.6.2 (2026-12-24)
+1.6.3 (2026-12-24)
+------------------
+* fix the last tests that failed on Windows because of the backslashes in paths
+
+1.6.2 (unreleased)
 ------------------
 * fix ``Wfm.from_url()`` on Windows, which failed for most formats because the downloaded file was still open
 * close waveform files after reading them, so that they can be moved or deleted on Windows

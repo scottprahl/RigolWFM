@@ -56,7 +56,7 @@ from .wfm import (
     MSO5074_scopes,
 )
 
-__version__ = "1.6.2"
+__version__ = "1.6.3"
 __author__: str = "Scott Prahl"
 __email__: str = "scott.prahl@oit.edu"
 __copyright__: str = "2020-2026, Scott Prahl"

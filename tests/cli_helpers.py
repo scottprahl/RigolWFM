@@ -8,7 +8,11 @@ from pathlib import Path
 
 def run_command_result(command):
     """Run a `wfmconvert` command with this python and return the completed process."""
-    program, *arguments = shlex.split(command)
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=False)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    lexer.escape = ""  # keep the backslashes in Windows paths
+    program, *arguments = lexer
     assert program == "wfmconvert"
     return subprocess.run(
         # -P leaves the current directory out of the path, so that an installed wheel is tested
@@ -57,5 +61,5 @@ def assert_wfmconvert_info_snapshot(scope, stem, family):
 def assert_wfmconvert_info_snapshot_file(scope, infile, family, stem):
     """Assert that `wfmconvert --model <scope> info <infile>` matches a snapshot."""
     expected = Path(__file__).resolve().parent / "expected_info" / family / f"{stem}.txt"
-    command = f"wfmconvert --model {scope} info {infile}"
+    command = f"wfmconvert --model {scope} info {shlex.quote(str(infile))}"
     assert_command_matches_file(command, expected)
