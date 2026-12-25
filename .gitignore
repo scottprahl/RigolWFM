@@ -11,9 +11,9 @@ __pycache__
 .pytest_cache/
 .rcheck/
 .coverage
-htmlcov/
 .venv/
 
+CLAUDE.md
 dist/
 docs/_build/
 docs/.ipynb_checkpoints
@@ -23,6 +23,7 @@ docs/tables/*_table.rst
 docs/raw.githubusercontent.com/
 docs/old/
 docs/vendors/
+htmlcov/
 meta.yaml
 RigolWFM.egg-info/
 RigolWFM/__pycache__/
